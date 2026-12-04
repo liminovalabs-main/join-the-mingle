@@ -16,6 +16,7 @@ psycopg[binary]>=3.2
 celery>=5.4,<5.5
 redis>=5.0
 django-celery-beat>=2.6
+packaging>=24.0
 
 # CORS & Static Files
 django-cors-headers>=4.4

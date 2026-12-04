@@ -73,6 +73,7 @@ services:
         condition: service_healthy
 
   backend:
+    image: mingler-backend:latest
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -108,9 +109,7 @@ services:
         condition: service_healthy
 
   celery-worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: mingler-backend:latest
     command: celery -A config worker -l info --concurrency=2
     restart: unless-stopped
     logging: *default-logging
@@ -134,9 +133,7 @@ services:
         condition: service_healthy
 
   celery-beat:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: mingler-backend:latest
     command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     restart: unless-stopped
     logging: *default-logging
