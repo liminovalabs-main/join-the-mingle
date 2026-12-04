@@ -38,6 +38,7 @@ export default function AdminVenuesPage() {
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editingVenue, setEditingVenue] = React.useState<AdminVenueItem | null>(null);
   const [busyEnquiryId, setBusyEnquiryId] = React.useState<string | null>(null);
+  const [enquiryNotes, setEnquiryNotes] = React.useState<Record<string, string>>({});
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
@@ -61,11 +62,14 @@ export default function AdminVenuesPage() {
     loadData();
   }, [loadData]);
 
-  const handleUpdateEnquiryStatus = async (id: string, status: string) => {
+  const handleUpdateEnquiryStatus = async (id: string, status: string, notes?: string) => {
     setBusyEnquiryId(id);
     try {
-      await updateAdminPartnerEnquiry(id, { status });
-      toast.success(`Partner enquiry marked as ${status}`);
+      await updateAdminPartnerEnquiry(id, {
+        status,
+        ...(notes !== undefined ? { admin_notes: notes } : {}),
+      });
+      toast.success(`Partner enquiry updated (${status})`);
       await loadData();
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err));
@@ -287,6 +291,32 @@ export default function AdminVenuesPage() {
                     {e.area}
                   </p>
                   {e.message && <p className="text-brand-navy/85 pt-1">{e.message}</p>}
+                  <div className="pt-2 flex flex-col sm:flex-row gap-2 max-w-xl">
+                    <input
+                      value={enquiryNotes[e.id] ?? e.admin_notes ?? ""}
+                      onChange={(ev) =>
+                        setEnquiryNotes((prev) => ({ ...prev, [e.id]: ev.target.value }))
+                      }
+                      placeholder="Add partner onboarding notes…"
+                      className="flex-1 h-8 rounded-lg border border-border px-2.5 text-xs bg-[#FBF8F3]/60"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busyEnquiryId === e.id}
+                      onClick={() =>
+                        handleUpdateEnquiryStatus(
+                          e.id,
+                          e.status,
+                          enquiryNotes[e.id] ?? e.admin_notes ?? ""
+                        )
+                      }
+                      className="h-8 rounded-lg text-[11px] font-bold shrink-0"
+                    >
+                      Save Note
+                    </Button>
+                  </div>
                 </div>
 
                 <select

@@ -181,7 +181,8 @@ export default function AdminBookingsPage() {
           >
             <option value="">All Statuses</option>
             <option value="confirmed">Confirmed / Settled</option>
-            <option value="held_invited">Active 24h Hold</option>
+            <option value="holds">Active 24h Holds</option>
+            <option value="no_show">Known No-Shows</option>
             <option value="refunded">Refunded</option>
             <option value="cancelled">Cancelled</option>
           </select>
@@ -225,7 +226,11 @@ export default function AdminBookingsPage() {
                 bookings.map((b) => {
                   const isSettled =
                     b.status === "confirmed" || b.status === "paid" || b.status === "completed";
-                  const isHold = b.status === "held_invited";
+                  const isHold =
+                    b.status === "pending" ||
+                    b.status === "pending_guest_verification" ||
+                    b.status === "checkout_pending" ||
+                    b.status === "provisional_hold";
                   return (
                     <tr key={b.id} className="hover:bg-[#FBF8F3]/60 transition-colors">
                       <th scope="row" className="px-4 py-3.5 font-semibold text-brand-navy">

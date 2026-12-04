@@ -18,6 +18,7 @@ import {
   getAdminAuditLogs,
   getCommissionSettings,
   getSystemHealth,
+  updatePlatformSetting,
 } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
 import { PlatformCommissionCard } from "@/components/admin/platform-commission-card";
@@ -34,6 +35,11 @@ export default function AdminSettingsPage() {
   const [auditQuery, setAuditQuery] = React.useState("");
   const [loading, setLoading] = React.useState(true);
 
+  const [feeInput, setFeeInput] = React.useState("2.00");
+  const [vatRegistered, setVatRegistered] = React.useState(false);
+  const [vatRateInput, setVatRateInput] = React.useState("20.00");
+  const [savingCommercial, setSavingCommercial] = React.useState(false);
+
   const loadData = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -45,7 +51,12 @@ export default function AdminSettingsPage() {
           results: [],
         })),
       ]);
-      if (commRes?.settings) setSettingsMap(commRes.settings);
+      if (commRes?.settings) {
+        setSettingsMap(commRes.settings);
+        setFeeInput(String(commRes.settings.booking_fee ?? "2.00"));
+        setVatRegistered(Boolean(commRes.settings.vat_registered));
+        setVatRateInput(String(commRes.settings.vat_rate ?? "20.00"));
+      }
       setHealth(healthRes);
       setAuditLogs(auditRes.results || []);
     } catch (err: unknown) {
@@ -54,6 +65,24 @@ export default function AdminSettingsPage() {
       setLoading(false);
     }
   }, [auditQuery]);
+
+  const handleSaveFeeAndVat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingCommercial(true);
+    try {
+      await Promise.all([
+        updatePlatformSetting("booking_fee", Number(feeInput).toFixed(2), "Updated via Admin Settings"),
+        updatePlatformSetting("vat_registered", vatRegistered, "Updated via Admin Settings"),
+        updatePlatformSetting("vat_rate", Number(vatRateInput).toFixed(2), "Updated via Admin Settings"),
+      ]);
+      toast.success("Booking fee & UK VAT settings updated");
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setSavingCommercial(false);
+    }
+  };
 
   React.useEffect(() => {
     loadData();
@@ -157,6 +186,70 @@ export default function AdminSettingsPage() {
               </div>
             </div>
           )}
+
+          {/* Editable Booking Fee & UK VAT Controls */}
+          <form
+            onSubmit={handleSaveFeeAndVat}
+            className="rounded-3xl bg-white border border-brand-navy/10 p-6 shadow-2xs space-y-4"
+          >
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-brand-coral">
+                Guest Fee &amp; UK Tax Controls
+              </p>
+              <h3 className="font-heading text-lg font-extrabold text-brand-navy mt-0.5">
+                Booking Fee &amp; UK VAT Settings
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Guest Booking Fee (£)
+                </span>
+                <input
+                  type="number"
+                  step="0.50"
+                  min={0}
+                  max={25}
+                  value={feeInput}
+                  onChange={(e) => setFeeInput(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">UK VAT Rate (%)</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={30}
+                  value={vatRateInput}
+                  onChange={(e) => setVatRateInput(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+
+              <label className="flex items-center gap-2.5 h-10 rounded-xl border border-brand-navy/15 px-3 cursor-pointer hover:bg-[#FBF8F3]">
+                <input
+                  type="checkbox"
+                  checked={vatRegistered}
+                  onChange={(e) => setVatRegistered(e.target.checked)}
+                  className="rounded accent-brand-coral"
+                />
+                <span className="text-xs font-bold text-brand-navy">UK VAT Registered</span>
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                disabled={savingCommercial}
+                className="rounded-xl bg-brand-navy hover:bg-brand-navy/90 text-brand-ivory text-xs font-bold px-5 h-10"
+              >
+                {savingCommercial ? "Saving…" : "Save Fee & VAT Settings"}
+              </Button>
+            </div>
+          </form>
+
           <PlatformCommissionCard />
         </div>
       )}

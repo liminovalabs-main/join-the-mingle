@@ -482,24 +482,47 @@ export function MingleEditorDrawer({
 
           {/* Arrival, Host & Description */}
           <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-              Arrival Instructions &amp; Contact
-            </h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+                Arrival Instructions &amp; Contact
+              </h3>
+              {form.status === "published" && !form.host_attending && (
+                <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-0.5">
+                  On-site contact required when publishing without a Mingler host
+                </span>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
-                placeholder="On-site contact name"
+                required={form.status === "published" && !form.host_attending}
+                placeholder={
+                  form.status === "published" && !form.host_attending
+                    ? "On-site contact name *"
+                    : "On-site contact name"
+                }
                 value={form.contact_name}
                 onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
                 className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
               />
               <input
-                placeholder="Contact email"
+                type="email"
+                required={form.status === "published" && !form.host_attending}
+                placeholder={
+                  form.status === "published" && !form.host_attending
+                    ? "Contact email *"
+                    : "Contact email"
+                }
                 value={form.contact_email}
                 onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
                 className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
               />
               <input
-                placeholder="Contact phone"
+                required={form.status === "published" && !form.host_attending}
+                placeholder={
+                  form.status === "published" && !form.host_attending
+                    ? "Contact phone *"
+                    : "Contact phone"
+                }
                 value={form.contact_phone}
                 onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
                 className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"

@@ -85,7 +85,7 @@ export function OverviewTab({ overview }: { overview: AnalyticsOverview | null }
       ? overview.category_breakdown
       : [
           {
-            category: "All Experiences",
+            category: "All Mingles",
             confirmed_places: seatMix.confirmed_places,
             gross_ticket_value: parseFloat(overview.financials.gross_ticket_value || "0"),
             net_contribution: parseFloat(overview.financials.net_contribution || "0"),
@@ -394,7 +394,7 @@ export function OverviewTab({ overview }: { overview: AnalyticsOverview | null }
         <div className="lg:col-span-6 rounded-3xl border border-brand-navy/10 bg-white p-6 shadow-2xs space-y-4">
           <div>
             <h3 className="font-heading text-base font-extrabold text-brand-navy">
-              Revenue by Experience Category
+              Revenue by Mingle Category
             </h3>
             <p className="text-xs text-muted-foreground">
               Gross ticket volume vs. net platform contribution across London formats

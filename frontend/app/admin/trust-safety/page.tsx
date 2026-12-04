@@ -41,6 +41,7 @@ export default function AdminTrustSafetyPage() {
   const [mingles, setMingles] = React.useState<AdminMingleOperatorItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [reportNotes, setReportNotes] = React.useState<Record<string, string>>({});
 
   // SMS Composer
   const [smsMingleId, setSmsMingleId] = React.useState("");
@@ -80,11 +81,14 @@ export default function AdminTrustSafetyPage() {
     loadData();
   }, [loadData]);
 
-  const handleUpdateSafetyStatus = async (id: string, status: string) => {
+  const handleUpdateSafetyStatus = async (id: string, status: string, notes?: string) => {
     setBusyId(id);
     try {
-      await updateAdminSafetyReport(id, { status });
-      toast.success(`Safety report updated to ${status}`);
+      await updateAdminSafetyReport(id, {
+        status,
+        ...(notes !== undefined ? { admin_notes: notes } : {}),
+      });
+      toast.success(`Safety report updated (${status})`);
       await loadData();
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err));
@@ -236,6 +240,32 @@ export default function AdminTrustSafetyPage() {
                     {r.mingle_title ? ` · Mingle: ${r.mingle_title}` : ""}
                   </p>
                   {r.details && <p className="text-brand-navy/90 pt-1">{r.details}</p>}
+                  <div className="pt-2 flex flex-col sm:flex-row gap-2 max-w-xl">
+                    <input
+                      value={reportNotes[r.id] ?? r.admin_notes ?? ""}
+                      onChange={(e) =>
+                        setReportNotes((prev) => ({ ...prev, [r.id]: e.target.value }))
+                      }
+                      placeholder="Add confidential investigation notes…"
+                      className="flex-1 h-8 rounded-lg border border-border px-2.5 text-xs bg-[#FBF8F3]/60"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busyId === r.id}
+                      onClick={() =>
+                        handleUpdateSafetyStatus(
+                          r.id,
+                          r.status,
+                          reportNotes[r.id] ?? r.admin_notes ?? ""
+                        )
+                      }
+                      className="h-8 rounded-lg text-[11px] font-bold shrink-0"
+                    >
+                      Save Note
+                    </Button>
+                  </div>
                   <div className="pt-1">
                     <Link
                       href="/admin/members"

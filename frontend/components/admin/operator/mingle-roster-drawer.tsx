@@ -125,7 +125,7 @@ export function MingleRosterDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-brand-navy/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Experience Roster & Known No-Show Corrections"
+      aria-label="Mingle Roster & Known No-Show Corrections"
     >
       <div className="w-full max-w-3xl bg-[#FBF8F3] h-full flex flex-col shadow-2xl border-l border-brand-navy/15 text-left">
         <div className="bg-brand-navy text-brand-ivory px-6 py-4 flex items-center justify-between shrink-0">
@@ -192,7 +192,11 @@ export function MingleRosterDrawer({
                     {roster.bookings.map((b) => {
                       const isSettled =
                         b.status === "confirmed" || b.status === "paid" || b.status === "completed";
-                      const isHold = b.status === "held_invited";
+                      const isHold =
+                        b.status === "pending" ||
+                        b.status === "pending_guest_verification" ||
+                        b.status === "checkout_pending" ||
+                        b.status === "provisional_hold";
                       return (
                         <div
                           key={b.id}

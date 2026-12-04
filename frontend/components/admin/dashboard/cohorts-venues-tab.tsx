@@ -133,7 +133,7 @@ export function CohortsVenuesTab({ cohorts, venueRankings }: CohortsVenuesTabPro
         <div className="rounded-2xl border border-brand-navy/10 bg-white p-5 shadow-2xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Experience &amp; Venue Rating
+              Mingle &amp; Venue Rating
             </span>
             <Star className="w-4 h-4 text-amber-500" />
           </div>

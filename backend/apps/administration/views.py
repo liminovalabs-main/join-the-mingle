@@ -236,6 +236,8 @@ class AdminMingleListCreateView(APIView):
 
     def post(self, request):
         from apps.administration.serializers import AdminMingleOperatorSerializer
+        from apps.administration.services import AdminAuditService
+
         serializer = AdminMingleOperatorSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         mingle = serializer.save()
@@ -244,6 +246,14 @@ class AdminMingleListCreateView(APIView):
         except Exception as exc:
             mingle.delete()
             return Response({'success': False, 'error': {'message': str(exc)}}, status=status.HTTP_400_BAD_REQUEST)
+        AdminAuditService.log(
+            actor=request.user,
+            action_type='mingle.create',
+            target_type='Mingle',
+            target_id=mingle.id,
+            target_label=mingle.title,
+            reason='Created Mingle via Admin Console',
+        )
         return Response(
             {'success': True, 'mingle': AdminMingleOperatorSerializer(mingle, context={'request': request}).data},
             status=status.HTTP_201_CREATED,
@@ -263,6 +273,7 @@ class AdminMingleDetailView(APIView):
 
     def patch(self, request, id):
         from apps.administration.serializers import AdminMingleOperatorSerializer
+        from apps.administration.services import AdminAuditService
         from apps.mingles.services import MingleOperatorService
 
         mingle = get_object_or_404(Mingle, id=id)
@@ -274,6 +285,14 @@ class AdminMingleDetailView(APIView):
                 setattr(updated, field, serializer.validated_data[field])
         updated.clean()
         updated.save()
+        AdminAuditService.log(
+            actor=request.user,
+            action_type='mingle.update',
+            target_type='Mingle',
+            target_id=updated.id,
+            target_label=updated.title,
+            reason='Updated Mingle via Admin Console',
+        )
         return Response({'success': True, 'mingle': AdminMingleOperatorSerializer(updated, context={'request': request}).data})
 
 

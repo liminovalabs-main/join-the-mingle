@@ -86,7 +86,7 @@ export function MinglePerformanceTab({ rows }: { rows: AnalyticsMingleRow[] }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="font-heading text-base font-extrabold text-brand-navy">
-              Experience Occupancy &amp; 24h Invitation Holds
+              Mingle Occupancy &amp; 24h Invitation Holds
             </h3>
             <p className="text-xs text-muted-foreground">
               Confirmed places (presumed attendance post-event) vs. active guest holds and open seats
