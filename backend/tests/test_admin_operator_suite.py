@@ -195,3 +195,83 @@ class TestAdminOperatorSuite:
         audit_res = api_client.get('/api/v1/admin/audit-logs/')
         assert audit_res.status_code == 200
         assert len(audit_res.data['results']) >= 3
+
+    def test_admin_mingle_and_venue_multipart_hero_image_upload(
+        self, api_client, admin_user, sample_data
+    ):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        api_client.force_authenticate(user=admin_user)
+        venue, _, _, _ = sample_data
+
+        def make_test_png(name: str) -> SimpleUploadedFile:
+            buf = io.BytesIO()
+            Image.new('RGB', (64, 64), color=(255, 92, 98)).save(buf, format='PNG')
+            buf.seek(0)
+            return SimpleUploadedFile(name, buf.read(), content_type='image/png')
+
+        # 1. Upload cover photo when creating a Partner Venue
+        venue_res = api_client.post(
+            '/api/v1/admin/venues/',
+            {
+                'name': 'Mayfair Photo Bar',
+                'category': 'Wine Bar',
+                'area': 'Mayfair',
+                'address': '10 Mount St',
+                'postcode': 'W1K 2TH',
+                'description': 'Chic Mayfair lounge',
+                'commission_rate': '10.0',
+                'status': 'approved',
+                'hero_image': make_test_png('venue-cover.png'),
+            },
+            format='multipart',
+        )
+        assert venue_res.status_code == 201
+        created_venue_id = venue_res.data['id']
+
+        venues_list = api_client.get('/api/v1/admin/venues/')
+        assert venues_list.status_code == 200
+        matched_venue = next(v for v in venues_list.data['results'] if v['id'] == created_venue_id)
+        assert matched_venue['hero_image'] is not None
+
+        # 2. Upload cover photo when creating and updating a Mingle
+        mingle_res = api_client.post(
+            '/api/v1/admin/mingles/',
+            {
+                'venue': str(venue.id),
+                'title': 'Photo Supper Club',
+                'description': 'Dinner with cover photo',
+                'experience_type': 'dinner',
+                'event_date': (datetime.date.today() + datetime.timedelta(days=10)).isoformat(),
+                'start_time': '19:30:00',
+                'duration_minutes': 120,
+                'ticket_price': '45.00',
+                'capacity': 12,
+                'min_attendance': 6,
+                'age_min': 25,
+                'age_max': 45,
+                'status': 'published',
+                'contact_name': 'Venue Host',
+                'contact_email': 'host@sohosalon.co.uk',
+                'contact_phone': '+442079460000',
+                'hero_image': make_test_png('mingle-cover.png'),
+            },
+            format='multipart',
+        )
+        assert mingle_res.status_code == 201, mingle_res.data
+        assert mingle_res.data['mingle']['hero_image'] is not None
+        mingle_id = mingle_res.data['mingle']['id']
+
+        patch_res = api_client.patch(
+            f'/api/v1/admin/mingles/{mingle_id}/',
+            {
+                'title': 'Updated Photo Supper Club',
+                'hero_image': make_test_png('mingle-cover-v2.png'),
+            },
+            format='multipart',
+        )
+        assert patch_res.status_code == 200
+        assert patch_res.data['mingle']['title'] == 'Updated Photo Supper Club'
+        assert patch_res.data['mingle']['hero_image'] is not None

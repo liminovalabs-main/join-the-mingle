@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Edit3,
+  ImageIcon,
   Loader2,
   Mail,
   Plus,
@@ -23,6 +24,7 @@ import {
   updateAdminPartnerEnquiry,
 } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
+import { resolveMediaUrl } from "@/lib/media";
 import { VenueApprovalCard } from "@/components/admin/venue-approval-card";
 import { VenueEditorDrawer } from "@/components/admin/operator/venue-editor-drawer";
 import { Button } from "@/components/ui/button";
@@ -169,7 +171,7 @@ export default function AdminVenuesPage() {
                 <th className="px-3 py-3.5">Area &amp; Category</th>
                 <th className="px-3 py-3.5">Status</th>
                 <th className="px-3 py-3.5 text-right">Commission</th>
-                <th className="px-3 py-3.5 text-right">Experiences</th>
+                <th className="px-3 py-3.5 text-right">Mingles</th>
                 <th className="px-4 py-3.5 text-right">Action</th>
               </tr>
             </thead>
@@ -177,9 +179,25 @@ export default function AdminVenuesPage() {
               {venues.map((v) => (
                 <tr key={v.id} className="hover:bg-[#FBF8F3]/60 transition-colors">
                   <th scope="row" className="px-4 py-3.5 font-semibold text-brand-navy">
-                    <div>{v.name}</div>
-                    <div className="text-[11px] font-normal text-muted-foreground">
-                      {v.address} {v.postcode}
+                    <div className="flex items-center gap-3">
+                      {v.hero_image ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={resolveMediaUrl(v.hero_image)}
+                          alt={v.name}
+                          className="w-10 h-10 rounded-xl object-cover border border-brand-navy/10 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-xl bg-[#FBF8F3] border border-brand-navy/10 flex items-center justify-center text-muted-foreground shrink-0">
+                          <ImageIcon className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div>
+                        <div>{v.name}</div>
+                        <div className="text-[11px] font-normal text-muted-foreground">
+                          {v.address} {v.postcode}
+                        </div>
+                      </div>
                     </div>
                   </th>
                   <td className="px-3 py-3.5">

@@ -157,6 +157,7 @@ class AdminMingleOperatorSerializer(serializers.ModelSerializer):
             'capacity',
             'age_min',
             'age_max',
+            'hero_image',
             'status',
             'is_curated',
             'booking_fee_enabled',

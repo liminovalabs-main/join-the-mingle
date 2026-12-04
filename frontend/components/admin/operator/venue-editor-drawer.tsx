@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AdminVenueItem } from "@/types/admin";
 import { createAdminVenue, updateAdminVenue } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
+import { AdminImageUploadField } from "@/components/admin/operator/admin-image-upload-field";
 import { Button } from "@/components/ui/button";
 
 interface VenueEditorDrawerProps {
@@ -23,6 +24,7 @@ export function VenueEditorDrawer({
 }: VenueEditorDrawerProps) {
   const isEdit = Boolean(venue);
   const [saving, setSaving] = React.useState(false);
+  const [heroImageFile, setHeroImageFile] = React.useState<File | null>(null);
   const [form, setForm] = React.useState({
     name: "",
     category: "Wine Bar",
@@ -36,6 +38,7 @@ export function VenueEditorDrawer({
 
   React.useEffect(() => {
     if (!open) return;
+    setHeroImageFile(null);
     if (venue) {
       setForm({
         name: venue.name || "",
@@ -71,15 +74,27 @@ export function VenueEditorDrawer({
     }
     setSaving(true);
     try {
-      const payload = {
+      const normalized = {
         ...form,
         commission_rate: Number(form.commission_rate),
       };
+
+      let requestBody: FormData | Record<string, unknown> = normalized;
+      if (heroImageFile) {
+        const fd = new FormData();
+        Object.entries(normalized).forEach(([key, val]) => {
+          if (val === null || val === undefined) return;
+          fd.append(key, String(val));
+        });
+        fd.append("hero_image", heroImageFile);
+        requestBody = fd;
+      }
+
       if (isEdit && venue) {
-        await updateAdminVenue(venue.id, payload);
+        await updateAdminVenue(venue.id, requestBody);
         toast.success(`Updated partner venue "${form.name}"`);
       } else {
-        await createAdminVenue(payload);
+        await createAdminVenue(requestBody);
         toast.success(`Created partner venue "${form.name}"`);
       }
       onSaved();
@@ -119,6 +134,15 @@ export function VenueEditorDrawer({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+          {/* Venue Cover Photo Upload */}
+          <AdminImageUploadField
+            label="Venue Cover Photo"
+            helperText="Shown on Partner Venue cards and venue detail pages (JPG, PNG, or WebP, max 5 MB)."
+            existingUrl={venue?.hero_image}
+            file={heroImageFile}
+            onChange={setHeroImageFile}
+          />
+
           <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-3.5">
             <label className="block space-y-1">
               <span className="text-[11px] font-bold text-brand-navy">Venue Name *</span>

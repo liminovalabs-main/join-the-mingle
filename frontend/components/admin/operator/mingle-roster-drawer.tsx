@@ -134,7 +134,7 @@ export function MingleRosterDrawer({
               Roster, Holds &amp; Audited Known No-Shows (Addendum §§1, 5)
             </p>
             <h2 className="font-heading text-lg font-extrabold">
-              {roster?.mingle.title || "Loading Experience Roster…"}
+              {roster?.mingle.title || "Loading Mingle Roster…"}
             </h2>
             {roster && (
               <p className="text-[11px] text-brand-ivory/70">

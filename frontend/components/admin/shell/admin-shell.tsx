@@ -107,7 +107,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const operatorNav: NavItem[] = [
     {
       href: "/admin/mingles",
-      label: "Experiences & Rosters",
+      label: "Mingles & Rosters",
       icon: Calendar,
       badge: counts?.pending_mingle_proposals,
     },

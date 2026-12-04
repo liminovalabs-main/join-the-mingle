@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AdminMingleOperatorItem, AdminVenueItem } from "@/types/admin";
 import { createAdminMingle, updateAdminMingle } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
+import { AdminImageUploadField } from "@/components/admin/operator/admin-image-upload-field";
 import { Button } from "@/components/ui/button";
 
 interface MingleEditorDrawerProps {
@@ -16,7 +17,7 @@ interface MingleEditorDrawerProps {
   onSaved: () => void;
 }
 
-const EXPERIENCE_TYPES = [
+const MINGLE_TYPES = [
   { value: "dinner", label: "Dinner Party" },
   { value: "cocktails", label: "Cocktail Evening" },
   { value: "wine_tasting", label: "Wine Tasting" },
@@ -43,6 +44,7 @@ export function MingleEditorDrawer({
 }: MingleEditorDrawerProps) {
   const isEdit = Boolean(mingle);
   const [saving, setSaving] = React.useState(false);
+  const [heroImageFile, setHeroImageFile] = React.useState<File | null>(null);
 
   const [form, setForm] = React.useState({
     title: "",
@@ -74,6 +76,7 @@ export function MingleEditorDrawer({
 
   React.useEffect(() => {
     if (!open) return;
+    setHeroImageFile(null);
     if (mingle) {
       setForm({
         title: mingle.title || "",
@@ -148,12 +151,12 @@ export function MingleEditorDrawer({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.venue) {
-      toast.error("Please provide a title and select a partner venue.");
+      toast.error("Please provide a Mingle title and select a partner venue.");
       return;
     }
     setSaving(true);
     try {
-      const payload: Record<string, unknown> = {
+      const normalizedPayload: Record<string, unknown> = {
         ...form,
         start_time: form.start_time.length === 5 ? `${form.start_time}:00` : form.start_time,
         duration_minutes: Number(form.duration_minutes),
@@ -164,12 +167,29 @@ export function MingleEditorDrawer({
         age_max: Number(form.age_max),
         decision_deadline: form.decision_deadline ? new Date(form.decision_deadline).toISOString() : null,
       };
+
+      let requestBody: FormData | Record<string, unknown> = normalizedPayload;
+      if (heroImageFile) {
+        const fd = new FormData();
+        Object.entries(normalizedPayload).forEach(([key, val]) => {
+          if (val === null || val === undefined) return;
+          fd.append(key, typeof val === "boolean" ? (val ? "true" : "false") : String(val));
+        });
+        fd.append("hero_image", heroImageFile);
+        requestBody = fd;
+      }
+
       if (isEdit && mingle) {
-        await updateAdminMingle(mingle.id, payload as Partial<AdminMingleOperatorItem>);
-        toast.success(`Updated "${form.title}"`);
+        await updateAdminMingle(
+          mingle.id,
+          requestBody instanceof FormData
+            ? requestBody
+            : (requestBody as Partial<AdminMingleOperatorItem>)
+        );
+        toast.success(`Updated Mingle "${form.title}"`);
       } else {
-        await createAdminMingle(payload);
-        toast.success(`Created experience "${form.title}"`);
+        await createAdminMingle(requestBody);
+        toast.success(`Created Mingle "${form.title}"`);
       }
       onSaved();
       onClose();
@@ -185,16 +205,16 @@ export function MingleEditorDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-brand-navy/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label={isEdit ? "Edit Experience" : "Create Experience"}
+      aria-label={isEdit ? "Edit Mingle" : "Create New Mingle"}
     >
       <div className="w-full max-w-2xl bg-[#FBF8F3] h-full flex flex-col shadow-2xl border-l border-brand-navy/15 text-left">
         <div className="bg-brand-navy text-brand-ivory px-6 py-4 flex items-center justify-between shrink-0">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-              Operator Editor &bull; Brief §16
+              Mingle Operator Editor &bull; Brief §16
             </p>
             <h2 className="font-heading text-lg font-extrabold">
-              {isEdit ? `Edit: ${mingle?.title}` : "Create New Experience"}
+              {isEdit ? `Edit Mingle: ${mingle?.title}` : "Create New Mingle"}
             </h2>
           </div>
           <button
@@ -208,6 +228,15 @@ export function MingleEditorDrawer({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+          {/* Cover Photo Upload */}
+          <AdminImageUploadField
+            label="Mingle Cover Photo"
+            helperText="Displayed on Mingle cards, browse page, and event hero header (JPG, PNG, or WebP, max 5 MB)."
+            existingUrl={mingle?.hero_image}
+            file={heroImageFile}
+            onChange={setHeroImageFile}
+          />
+
           {/* Core Details */}
           <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
@@ -215,11 +244,12 @@ export function MingleEditorDrawer({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <label className="sm:col-span-2 block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Experience Title *</span>
+                <span className="text-[11px] font-bold text-brand-navy">Mingle Title *</span>
                 <input
                   required
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="e.g. Candlelit Soho Supper Club"
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 />
               </label>
@@ -242,13 +272,13 @@ export function MingleEditorDrawer({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Category</span>
+                <span className="text-[11px] font-bold text-brand-navy">Mingle Type</span>
                 <select
                   value={form.experience_type}
                   onChange={(e) => setForm({ ...form, experience_type: e.target.value })}
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 >
-                  {EXPERIENCE_TYPES.map((t) => (
+                  {MINGLE_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
@@ -469,7 +499,7 @@ export function MingleEditorDrawer({
             />
             <textarea
               rows={3}
-              placeholder="Public experience description…"
+              placeholder="Public mingle description…"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full rounded-xl border border-border p-3 text-xs bg-[#FBF8F3]/40"
@@ -490,7 +520,7 @@ export function MingleEditorDrawer({
               ) : (
                 <Save className="w-3.5 h-3.5 mr-1.5" />
               )}
-              {isEdit ? "Save Changes" : "Create Experience"}
+              {isEdit ? "Save Mingle" : "Create Mingle"}
             </Button>
           </div>
         </form>

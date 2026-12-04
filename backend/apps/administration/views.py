@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, permissions, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -220,18 +221,22 @@ class PlatformCommissionSettingView(APIView):
 
 
 class AdminMingleListCreateView(APIView):
-    """Operator CRUD list/create for Mingles."""
+    """Operator CRUD list/create for Mingles (supports JSON and multipart image upload)."""
 
     permission_classes = [IsPlatformAdmin]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request):
         from apps.administration.serializers import AdminMingleOperatorSerializer
         mingles = Mingle.objects.select_related('venue', 'host_user').order_by('-event_date', '-start_time')
-        return Response({'success': True, 'results': AdminMingleOperatorSerializer(mingles, many=True).data})
+        return Response({
+            'success': True,
+            'results': AdminMingleOperatorSerializer(mingles, many=True, context={'request': request}).data,
+        })
 
     def post(self, request):
         from apps.administration.serializers import AdminMingleOperatorSerializer
-        serializer = AdminMingleOperatorSerializer(data=request.data)
+        serializer = AdminMingleOperatorSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         mingle = serializer.save()
         try:
@@ -240,35 +245,36 @@ class AdminMingleListCreateView(APIView):
             mingle.delete()
             return Response({'success': False, 'error': {'message': str(exc)}}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
-            {'success': True, 'mingle': AdminMingleOperatorSerializer(mingle).data},
+            {'success': True, 'mingle': AdminMingleOperatorSerializer(mingle, context={'request': request}).data},
             status=status.HTTP_201_CREATED,
         )
 
 
 class AdminMingleDetailView(APIView):
-    """Operator retrieve/update for a specific Mingle."""
+    """Operator retrieve/update for a specific Mingle (supports JSON and multipart image upload)."""
 
     permission_classes = [IsPlatformAdmin]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, id):
         from apps.administration.serializers import AdminMingleOperatorSerializer
         mingle = get_object_or_404(Mingle, id=id)
-        return Response({'success': True, 'mingle': AdminMingleOperatorSerializer(mingle).data})
+        return Response({'success': True, 'mingle': AdminMingleOperatorSerializer(mingle, context={'request': request}).data})
 
     def patch(self, request, id):
         from apps.administration.serializers import AdminMingleOperatorSerializer
         from apps.mingles.services import MingleOperatorService
 
         mingle = get_object_or_404(Mingle, id=id)
-        serializer = AdminMingleOperatorSerializer(mingle, data=request.data, partial=True)
+        serializer = AdminMingleOperatorSerializer(mingle, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         updated = MingleOperatorService.update_operator_settings(mingle, serializer.validated_data)
-        for field in ('title', 'description', 'experience_type', 'event_date', 'start_time', 'duration_minutes', 'ticket_price', 'capacity', 'age_min', 'age_max', 'status', 'curator_notes', 'cancellation_cutoff_hours'):
+        for field in ('title', 'description', 'experience_type', 'event_date', 'start_time', 'duration_minutes', 'ticket_price', 'capacity', 'age_min', 'age_max', 'hero_image', 'status', 'curator_notes', 'cancellation_cutoff_hours'):
             if field in serializer.validated_data:
                 setattr(updated, field, serializer.validated_data[field])
         updated.clean()
         updated.save()
-        return Response({'success': True, 'mingle': AdminMingleOperatorSerializer(updated).data})
+        return Response({'success': True, 'mingle': AdminMingleOperatorSerializer(updated, context={'request': request}).data})
 
 
 class AdminMingleCancelView(APIView):

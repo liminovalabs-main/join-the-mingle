@@ -206,7 +206,7 @@ export default function AdminBookingsPage() {
             <thead className="border-b border-brand-stone/30 bg-[#FBF8F3] text-[11px] uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-3.5 font-bold text-brand-navy">Guest</th>
-                <th className="px-3 py-3.5">Experience</th>
+                <th className="px-3 py-3.5">Mingle</th>
                 <th className="px-3 py-3.5">Status</th>
                 <th className="px-3 py-3.5 text-right">Seats</th>
                 <th className="px-3 py-3.5 text-right">Total</th>

@@ -125,6 +125,7 @@ export interface AdminMingleOperatorItem {
   capacity: number;
   age_min: number;
   age_max: number;
+  hero_image?: string | null;
   status: string;
   is_curated: boolean;
   booking_fee_enabled: boolean;

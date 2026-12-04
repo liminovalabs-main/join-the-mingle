@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  ImageIcon,
   Loader2,
   Plus,
   RefreshCw,
@@ -29,6 +30,7 @@ import {
   getPendingMingles,
 } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
+import { resolveMediaUrl } from "@/lib/media";
 import { MingleApprovalCard } from "@/components/admin/mingle-approval-card";
 import { MingleEditorDrawer } from "@/components/admin/operator/mingle-editor-drawer";
 import { MingleRosterDrawer } from "@/components/admin/operator/mingle-roster-drawer";
@@ -37,6 +39,7 @@ import { Button } from "@/components/ui/button";
 function AdminMinglesWorkspace() {
   const searchParams = useSearchParams();
   const inspectParam = searchParams.get("inspect");
+  const createParam = searchParams.get("create");
 
   const [tab, setTab] = React.useState<"all" | "proposals">("all");
   const [mingles, setMingles] = React.useState<AdminMingleOperatorItem[]>([]);
@@ -47,13 +50,20 @@ function AdminMinglesWorkspace() {
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
-  const [editorOpen, setEditorOpen] = React.useState(false);
+  const [editorOpen, setEditorOpen] = React.useState(createParam === "1");
   const [editingMingle, setEditingMingle] = React.useState<AdminMingleOperatorItem | null>(null);
   const [rosterMingleId, setRosterMingleId] = React.useState<string | null>(inspectParam);
 
   React.useEffect(() => {
     if (inspectParam) setRosterMingleId(inspectParam);
   }, [inspectParam]);
+
+  React.useEffect(() => {
+    if (createParam === "1") {
+      setEditingMingle(null);
+      setEditorOpen(true);
+    }
+  }, [createParam]);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
@@ -127,10 +137,10 @@ function AdminMinglesWorkspace() {
             Operator Management
           </div>
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Experiences &amp; Rosters
+            Mingles &amp; Rosters
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Create, edit, clone, and moderate mingles, review venue proposals, and manage guest
+            Create, edit, clone, and moderate Mingles, review venue proposals, and manage guest
             rosters &amp; Known No-Show corrections.
           </p>
         </div>
@@ -154,7 +164,7 @@ function AdminMinglesWorkspace() {
             className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold h-10 px-4 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 mr-1.5" />
-            Create Experience
+            Create Mingle
           </Button>
         </div>
       </div>
@@ -170,7 +180,7 @@ function AdminMinglesWorkspace() {
               : "text-muted-foreground hover:text-brand-navy"
           }`}
         >
-          All Experiences ({mingles.length})
+          All Mingles ({mingles.length})
         </button>
         <button
           type="button"
@@ -228,7 +238,7 @@ function AdminMinglesWorkspace() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="border-b border-brand-stone/30 bg-[#FBF8F3] text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3.5 font-bold text-brand-navy">Experience &amp; Venue</th>
+                    <th className="px-4 py-3.5 font-bold text-brand-navy">Mingle &amp; Venue</th>
                     <th className="px-3 py-3.5">Date</th>
                     <th className="px-3 py-3.5">Status</th>
                     <th className="px-3 py-3.5 text-right">Price</th>
@@ -241,16 +251,32 @@ function AdminMinglesWorkspace() {
                   {filtered.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
-                        No experiences match your filters.
+                        No Mingles match your filters.
                       </td>
                     </tr>
                   ) : (
                     filtered.map((m) => (
                       <tr key={m.id} className="hover:bg-[#FBF8F3]/60 transition-colors">
                         <th scope="row" className="px-4 py-3.5 font-semibold text-brand-navy">
-                          <div>{m.title}</div>
-                          <div className="text-[11px] font-normal text-muted-foreground">
-                            {m.venue_name} &bull; {m.experience_type}
+                          <div className="flex items-center gap-3">
+                            {m.hero_image ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={resolveMediaUrl(m.hero_image)}
+                                alt={m.title}
+                                className="w-10 h-10 rounded-xl object-cover border border-brand-navy/10 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-xl bg-[#FBF8F3] border border-brand-navy/10 flex items-center justify-center text-muted-foreground shrink-0">
+                                <ImageIcon className="w-4 h-4" />
+                              </div>
+                            )}
+                            <div>
+                              <div>{m.title}</div>
+                              <div className="text-[11px] font-normal text-muted-foreground">
+                                {m.venue_name} &bull; {m.experience_type}
+                              </div>
+                            </div>
                           </div>
                         </th>
                         <td className="px-3 py-3.5 whitespace-nowrap">

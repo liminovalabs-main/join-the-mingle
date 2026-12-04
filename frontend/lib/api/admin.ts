@@ -147,11 +147,12 @@ export async function getAdminMingles(): Promise<{
 
 export async function updateAdminMingle(
   id: string,
-  payload: Partial<AdminMingleOperatorItem>
+  payload: FormData | Partial<AdminMingleOperatorItem>
 ): Promise<{ success: boolean; mingle: AdminMingleOperatorItem }> {
   const res = await apiClient.patch<{ success: boolean; mingle: AdminMingleOperatorItem }>(
     `/admin/mingles/${id}/`,
-    payload
+    payload,
+    payload instanceof FormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
   );
   return res.data;
 }
@@ -316,11 +317,12 @@ export async function getAdminActionCenter(): Promise<{
 }
 
 export async function createAdminMingle(
-  payload: Record<string, unknown>
+  payload: FormData | Record<string, unknown>
 ): Promise<{ success: boolean; mingle: AdminMingleOperatorItem }> {
   const res = await apiClient.post<{ success: boolean; mingle: AdminMingleOperatorItem }>(
     "/admin/mingles/",
-    payload
+    payload,
+    payload instanceof FormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
   );
   return res.data;
 }
@@ -411,7 +413,8 @@ export async function createAdminVenue(
 ): Promise<{ success: boolean; id: string; name: string }> {
   const res = await apiClient.post<{ success: boolean; id: string; name: string }>(
     "/admin/venues/",
-    payload
+    payload,
+    payload instanceof FormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
   );
   return res.data;
 }
@@ -425,7 +428,11 @@ export async function updateAdminVenue(
     id: string;
     name: string;
     commission_rate: number;
-  }>(`/admin/venues/${id}/`, payload);
+  }>(
+    `/admin/venues/${id}/`,
+    payload,
+    payload instanceof FormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
+  );
   return res.data;
 }
 

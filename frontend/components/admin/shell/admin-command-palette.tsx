@@ -69,7 +69,7 @@ const COMMAND_ITEMS: CommandItem[] = [
   },
   {
     id: "op-mingles",
-    label: "Experiences, Proposals & Attendance Rosters",
+    label: "Mingles, Proposals & Attendance Rosters",
     section: "Operator Management",
     href: "/admin/mingles",
     keywords: "create edit mingle curates no show roster clone",
@@ -117,7 +117,7 @@ const COMMAND_ITEMS: CommandItem[] = [
   },
   {
     id: "qa-create",
-    label: "+ Create New London Experience",
+    label: "+ Create New Mingle",
     section: "Quick Actions",
     href: "/admin/mingles?create=1",
     keywords: "new mingle add event create",

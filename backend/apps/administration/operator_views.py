@@ -341,7 +341,11 @@ class AdminVenueListCreateView(APIView):
                     'address': v.address,
                     'postcode': v.postcode,
                     'description': v.description,
-                    'hero_image': v.hero_image.name if v.hero_image else None,
+                    'hero_image': (
+                        v.hero_image.name
+                        if v.hero_image and str(v.hero_image.name).startswith(('http://', 'https://'))
+                        else (request.build_absolute_uri(v.hero_image.url) if v.hero_image else None)
+                    ),
                     'status': v.status,
                     'commission_rate': float(v.commission_rate),
                     'mingles_count': v.mingles.count(),
