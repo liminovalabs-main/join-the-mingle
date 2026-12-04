@@ -275,3 +275,83 @@ class TestAdminOperatorSuite:
         assert patch_res.status_code == 200
         assert patch_res.data['mingle']['title'] == 'Updated Photo Supper Club'
         assert patch_res.data['mingle']['hero_image'] is not None
+
+    def test_client_email_requirements_pending_feedback_gender_guard_intent_and_conn_toggle(
+        self, api_client, admin_user, member_user, second_member, sample_data
+    ):
+        from apps.interactions.models import Connection, MingleSelection
+        from apps.bookings.services import BookingService
+        from rest_framework import exceptions as drf_exc
+
+        venue, completed_mingle, member_p, _ = sample_data
+
+        # 1. Pending feedback prompt detects incoming selection ("Someone wants to mingle with you again")
+        MingleSelection.objects.create(
+            mingle=completed_mingle,
+            selector=second_member.profile,
+            target=member_p,
+        )
+        api_client.force_authenticate(user=member_user)
+        pf_res = api_client.get('/api/v1/interactions/pending-feedback/')
+        assert pf_res.status_code == 200
+        assert pf_res.data['pending']['mingle_id'] == str(completed_mingle.id)
+        assert pf_res.data['pending']['has_incoming_selection'] is True
+
+        # 2. Per-connection event notification toggle (default ON -> toggle OFF without disconnecting)
+        conn = Connection.objects.create(
+            mingle=completed_mingle,
+            profile_a=member_p,
+            profile_b=second_member.profile,
+        )
+        assert conn.notify_profile_a_events is True
+        toggle_res = api_client.patch(
+            f'/api/v1/interactions/connections/{conn.id}/notifications/',
+            {'notify_on_my_events': False},
+            format='json',
+        )
+        assert toggle_res.status_code == 200
+        assert toggle_res.data['notify_on_my_events'] is False
+        conn.refresh_from_db()
+        assert conn.notify_profile_a_events is False
+        assert conn.disconnected_at is None
+
+        # 3. Admin creates Mingle with multiple custom intent_tags & gender_target={"Male": 0}
+        api_client.force_authenticate(user=admin_user)
+        create_res = api_client.post(
+            '/api/v1/admin/mingles/',
+            {
+                'venue': str(venue.id),
+                'title': 'Balanced London Wine Night',
+                'description': 'Balanced social mingle',
+                'experience_type': 'wine_tasting',
+                'event_date': (datetime.date.today() + datetime.timedelta(days=14)).isoformat(),
+                'start_time': '19:00:00',
+                'duration_minutes': 120,
+                'ticket_price': '40.00',
+                'capacity': 10,
+                'min_attendance': 4,
+                'age_min': 26,
+                'age_max': 42,
+                'status': 'published',
+                'host_attending': True,
+                'contact_name': 'Mingler Host',
+                'contact_email': 'host@mingler.co.uk',
+                'contact_phone': '+442079460000',
+                'intent_tags': ['Social', 'Open to Romance', 'New to London'],
+                'gender_target': {'Female': 5, 'Male': 0},
+                'gender_tolerance': 0,
+            },
+            format='json',
+        )
+        assert create_res.status_code == 201, create_res.data
+        assert create_res.data['mingle']['intent_tags'] == ['Social', 'Open to Romance', 'New to London']
+
+        balanced_mingle = Mingle.objects.get(id=create_res.data['mingle']['id'])
+        second_member.profile.gender = 'male'
+        second_member.profile.save(update_fields=['gender'])
+        with pytest.raises(drf_exc.ValidationError):
+            BookingService.create_booking(
+                profile=second_member.profile,
+                mingle_id=str(balanced_mingle.id),
+                places_booked=1,
+            )

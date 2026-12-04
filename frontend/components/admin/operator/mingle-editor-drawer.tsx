@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Save, X } from "lucide-react";
+import { Loader2, Plus, Save, Tag, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { AdminMingleOperatorItem, AdminVenueItem } from "@/types/admin";
 import {
@@ -25,9 +25,22 @@ const MINGLE_TYPES = [
   { value: "dinner", label: "Dinner Party" },
   { value: "cocktails", label: "Cocktail Evening" },
   { value: "wine_tasting", label: "Wine Tasting" },
-  { value: "art", label: "Creative & Art" },
   { value: "cooking", label: "Culinary & Cooking" },
-  { value: "fitness", label: "Fitness & Outdoors" },
+  { value: "games", label: "Games & Social" },
+  { value: "wellness", label: "Wellness & Coffee" },
+  { value: "physical_activities", label: "Fitness & Outdoors" },
+  { value: "cultural", label: "Cultural & Art" },
+  { value: "brunch", label: "Brunch" },
+  { value: "other", label: "Other" },
+];
+
+const PRESET_INTENT_TAGS = [
+  "Social",
+  "Open to Romance",
+  "New to London",
+  "Networking",
+  "Active & Wellness",
+  "Solo-Friendly",
 ];
 
 const STATUS_OPTIONS = [
@@ -50,6 +63,11 @@ export function MingleEditorDrawer({
   const [saving, setSaving] = React.useState(false);
   const [heroImageFile, setHeroImageFile] = React.useState<File | null>(null);
   const [bookingFee, setBookingFee] = React.useState<string>("2.00");
+  const [intentTags, setIntentTags] = React.useState<string[]>([]);
+  const [customTag, setCustomTag] = React.useState("");
+  const [femaleTarget, setFemaleTarget] = React.useState<string>("");
+  const [maleTarget, setMaleTarget] = React.useState<string>("");
+  const [genderTolerance, setGenderTolerance] = React.useState<string>("");
 
   React.useEffect(() => {
     if (!open) return;
@@ -58,7 +76,9 @@ export function MingleEditorDrawer({
       .then((res) => {
         if (active && res.settings?.booking_fee) {
           const parsed = Number(res.settings.booking_fee);
-          setBookingFee(Number.isFinite(parsed) ? parsed.toFixed(2) : String(res.settings.booking_fee));
+          setBookingFee(
+            Number.isFinite(parsed) ? parsed.toFixed(2) : String(res.settings.booking_fee)
+          );
         }
       })
       .catch(() => {});
@@ -98,7 +118,18 @@ export function MingleEditorDrawer({
   React.useEffect(() => {
     if (!open) return;
     setHeroImageFile(null);
+    setCustomTag("");
     if (mingle) {
+      setIntentTags(Array.isArray(mingle.intent_tags) ? mingle.intent_tags : []);
+      const gt = mingle.gender_target || {};
+      const fVal = gt.Female ?? gt.female;
+      const mVal = gt.Male ?? gt.male;
+      setFemaleTarget(fVal !== undefined && fVal !== null ? String(fVal) : "");
+      setMaleTarget(mVal !== undefined && mVal !== null ? String(mVal) : "");
+      setGenderTolerance(
+        mingle.gender_tolerance != null ? String(mingle.gender_tolerance) : ""
+      );
+
       setForm({
         title: mingle.title || "",
         venue: mingle.venue || "",
@@ -128,6 +159,10 @@ export function MingleEditorDrawer({
       });
     } else {
       const nextWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+      setIntentTags(["Social"]);
+      setFemaleTarget("");
+      setMaleTarget("");
+      setGenderTolerance("");
       setForm({
         title: "",
         venue: venues[0]?.id || "",
@@ -169,12 +204,36 @@ export function MingleEditorDrawer({
 
   if (!open) return null;
 
+  const toggleIntentTag = (tag: string) => {
+    setIntentTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const addCustomTag = () => {
+    const cleaned = customTag.trim();
+    if (!cleaned) return;
+    if (!intentTags.includes(cleaned)) {
+      setIntentTags((prev) => [...prev, cleaned]);
+    }
+    setCustomTag("");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.venue) {
-      toast.error("Please provide a Mingle title and select a partner venue.");
+      toast.error("Please provide a Mingle title and select a Partner Venue.");
       return;
     }
+
+    const genderTargetObj: Record<string, number> = {};
+    if (femaleTarget.trim() !== "" && Number.isFinite(Number(femaleTarget))) {
+      genderTargetObj.Female = Number(femaleTarget);
+    }
+    if (maleTarget.trim() !== "" && Number.isFinite(Number(maleTarget))) {
+      genderTargetObj.Male = Number(maleTarget);
+    }
+
     setSaving(true);
     try {
       const normalizedPayload: Record<string, unknown> = {
@@ -186,7 +245,13 @@ export function MingleEditorDrawer({
         cancellation_cutoff_hours: Number(form.cancellation_cutoff_hours),
         age_min: Number(form.age_min),
         age_max: Number(form.age_max),
-        decision_deadline: form.decision_deadline ? new Date(form.decision_deadline).toISOString() : null,
+        decision_deadline: form.decision_deadline
+          ? new Date(form.decision_deadline).toISOString()
+          : null,
+        intent_tags: intentTags,
+        gender_target: Object.keys(genderTargetObj).length > 0 ? genderTargetObj : null,
+        gender_tolerance:
+          genderTolerance.trim() !== "" ? Number(genderTolerance) : null,
       };
 
       let requestBody: FormData | Record<string, unknown> = normalizedPayload;
@@ -194,7 +259,11 @@ export function MingleEditorDrawer({
         const fd = new FormData();
         Object.entries(normalizedPayload).forEach(([key, val]) => {
           if (val === null || val === undefined) return;
-          fd.append(key, typeof val === "boolean" ? (val ? "true" : "false") : String(val));
+          if (typeof val === "object") {
+            fd.append(key, JSON.stringify(val));
+          } else {
+            fd.append(key, typeof val === "boolean" ? (val ? "true" : "false") : String(val));
+          }
         });
         fd.append("hero_image", heroImageFile);
         requestBody = fd;
@@ -221,6 +290,8 @@ export function MingleEditorDrawer({
     }
   };
 
+  const contactRequired = form.status === "published" && !form.host_attending;
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-brand-navy/45 backdrop-blur-[2px]"
@@ -229,10 +300,11 @@ export function MingleEditorDrawer({
       aria-label={isEdit ? "Edit Mingle" : "Create New Mingle"}
     >
       <div className="w-full max-w-2xl bg-[#FBF8F3] h-full flex flex-col shadow-2xl border-l border-brand-navy/15 text-left">
+        {/* Top Header */}
         <div className="bg-brand-navy text-brand-ivory px-6 py-4 flex items-center justify-between shrink-0">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-              Mingle Operator Editor &bull; Brief §16
+              Mingler Studio &bull; Mingle Editor
             </p>
             <h2 className="font-heading text-lg font-extrabold">
               {isEdit ? `Edit Mingle: ${mingle?.title}` : "Create New Mingle"}
@@ -248,20 +320,25 @@ export function MingleEditorDrawer({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
-          {/* Cover Photo Upload */}
+        {/* Scrollable 4-Step Chunked Form (Miller's & Hick's Law) */}
+        <form
+          id="mingle-editor-form"
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto p-6 space-y-5"
+        >
+          {/* 01: Cover Photo */}
           <AdminImageUploadField
-            label="Mingle Cover Photo"
-            helperText="Displayed on Mingle cards, browse page, and event hero header (JPG, PNG, or WebP, max 5 MB)."
+            label="01 · Mingle Cover Photo"
+            helperText="Shown on Mingle cards, /browse, and the Mingle snapshot hero (JPG, PNG, WebP, max 5 MB)."
             existingUrl={mingle?.hero_image}
             file={heroImageFile}
             onChange={setHeroImageFile}
           />
 
-          {/* Core Details */}
+          {/* 02: Core Identity & Intent Tags */}
           <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-              Core Schedule &amp; Venue
+              02 &middot; Mingle Identity, Venue &amp; Intent
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <label className="sm:col-span-2 block space-y-1">
@@ -283,7 +360,7 @@ export function MingleEditorDrawer({
                   onChange={(e) => setForm({ ...form, venue: e.target.value })}
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 >
-                  <option value="">Select venue…</option>
+                  <option value="">Select Partner Venue…</option>
                   {venues.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name} ({v.area})
@@ -306,9 +383,68 @@ export function MingleEditorDrawer({
                   ))}
                 </select>
               </label>
+            </div>
 
+            {/* Multiple Intent / Vibe Tags (Meriam FINAL VERSION #3) */}
+            <div className="space-y-2 pt-1 border-t border-border/50">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand-navy">
+                <Tag className="w-3.5 h-3.5 text-brand-coral" />
+                <span>Mingle Intent &amp; Vibe Categories (Select multiple or add custom)</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Array.from(new Set([...PRESET_INTENT_TAGS, ...intentTags])).map((tag) => {
+                  const active = intentTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleIntentTag(tag)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? "bg-brand-coral text-white border-brand-coral"
+                          : "bg-[#FBF8F3] text-brand-navy border-brand-navy/15 hover:border-brand-coral"
+                      }`}
+                    >
+                      {active ? "✓ " : "+ "}
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={customTag}
+                  onChange={(e) => setCustomTag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCustomTag();
+                    }
+                  }}
+                  placeholder="Add custom intent tag (e.g. Creatives, Wine Lovers)…"
+                  className="flex-1 h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={addCustomTag}
+                  className="h-9 rounded-xl text-xs font-bold shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Add
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* 03: Schedule, Pricing, Age Band & Gender Balance */}
+          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+              03 &middot; Schedule, Pricing, Age Band &amp; Gender Balance
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Event Date *</span>
+                <span className="text-[11px] font-bold text-brand-navy">Mingle Date *</span>
                 <input
                   type="date"
                   required
@@ -371,16 +507,10 @@ export function MingleEditorDrawer({
                 />
               </label>
             </div>
-          </div>
 
-          {/* Capacity, Thresholds & Commercial Toggles */}
-          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-              Capacity, Viability &amp; Commercial Rules
-            </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Capacity</span>
+                <span className="text-[11px] font-bold text-brand-navy">Total Places</span>
                 <input
                   type="number"
                   min={2}
@@ -391,7 +521,7 @@ export function MingleEditorDrawer({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Min Attendance</span>
+                <span className="text-[11px] font-bold text-brand-navy">Min Minglers</span>
                 <input
                   type="number"
                   min={1}
@@ -402,7 +532,7 @@ export function MingleEditorDrawer({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Age Min</span>
+                <span className="text-[11px] font-bold text-brand-navy">Custom Age Min</span>
                 <input
                   type="number"
                   min={18}
@@ -413,7 +543,7 @@ export function MingleEditorDrawer({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Age Max</span>
+                <span className="text-[11px] font-bold text-brand-navy">Custom Age Max</span>
                 <input
                   type="number"
                   min={18}
@@ -425,39 +555,60 @@ export function MingleEditorDrawer({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">
-                  Venue Commitment Deadline
-                </span>
-                <input
-                  type="datetime-local"
-                  value={form.decision_deadline}
-                  onChange={(e) => setForm({ ...form, decision_deadline: e.target.value })}
-                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">
-                  Cancellation Cutoff (hrs)
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  max={336}
-                  value={form.cancellation_cutoff_hours}
-                  onChange={(e) =>
-                    setForm({ ...form, cancellation_cutoff_hours: Number(e.target.value) })
-                  }
-                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
-                />
-              </label>
+            {/* Optional Gender Balance Controls (Meriam FINAL VERSION #1) */}
+            <div className="pt-2 border-t border-border/50 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand-navy">
+                <Users className="w-3.5 h-3.5 text-brand-blue" />
+                <span>Gender Balance Caps (Optional — leave blank for open mix)</span>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground">
+                    Female Target
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    placeholder="e.g. 6"
+                    value={femaleTarget}
+                    onChange={(e) => setFemaleTarget(e.target.value)}
+                    className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground">Male Target</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    placeholder="e.g. 6"
+                    value={maleTarget}
+                    onChange={(e) => setMaleTarget(e.target.value)}
+                    className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground">
+                    +/- Tolerance
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    placeholder="e.g. 1"
+                    value={genderTolerance}
+                    onChange={(e) => setGenderTolerance(e.target.value)}
+                    className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                  />
+                </label>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-border/50 text-xs">
               {(
                 [
-                  ["is_curated", "Curated Mingle (20% Platform Margin)"],
+                  ["is_curated", "mingler Curates (20% Platform Margin)"],
                   ["booking_fee_enabled", `Charge £${bookingFee} Platform Booking Fee`],
                   ["referral_earn_enabled", "Referral Rewards Earnable"],
                   ["referral_redeem_enabled", "Referral Discounts Redeemable"],
@@ -480,54 +631,73 @@ export function MingleEditorDrawer({
             </div>
           </div>
 
-          {/* Arrival, Host & Description */}
+          {/* 04: Deadlines, Arrival & Description */}
           <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-                Arrival Instructions &amp; Contact
+                04 &middot; Deadlines, Arrival &amp; Description
               </h3>
-              {form.status === "published" && !form.host_attending && (
+              {contactRequired && (
                 <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-0.5">
-                  On-site contact required when publishing without a Mingler host
+                  On-site contact required when publishing without a host
                 </span>
               )}
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Venue Commitment Deadline
+                </span>
+                <input
+                  type="datetime-local"
+                  value={form.decision_deadline}
+                  onChange={(e) => setForm({ ...form, decision_deadline: e.target.value })}
+                  className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Cancellation Cutoff (hrs)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={336}
+                  value={form.cancellation_cutoff_hours}
+                  onChange={(e) =>
+                    setForm({ ...form, cancellation_cutoff_hours: Number(e.target.value) })
+                  }
+                  className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
-                required={form.status === "published" && !form.host_attending}
-                placeholder={
-                  form.status === "published" && !form.host_attending
-                    ? "On-site contact name *"
-                    : "On-site contact name"
-                }
+                required={contactRequired}
+                placeholder={contactRequired ? "On-site contact name *" : "On-site contact name"}
                 value={form.contact_name}
                 onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
                 className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
               />
               <input
                 type="email"
-                required={form.status === "published" && !form.host_attending}
-                placeholder={
-                  form.status === "published" && !form.host_attending
-                    ? "Contact email *"
-                    : "Contact email"
-                }
+                required={contactRequired}
+                placeholder={contactRequired ? "Contact email *" : "Contact email"}
                 value={form.contact_email}
                 onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
                 className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
               />
               <input
-                required={form.status === "published" && !form.host_attending}
-                placeholder={
-                  form.status === "published" && !form.host_attending
-                    ? "Contact phone *"
-                    : "Contact phone"
-                }
+                required={contactRequired}
+                placeholder={contactRequired ? "Contact phone *" : "Contact phone"}
                 value={form.contact_phone}
                 onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
                 className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
               />
             </div>
+
             <input
               placeholder="Meeting point (e.g. Private Dining Room, Lower Ground)"
               value={form.meeting_point}
@@ -536,26 +706,33 @@ export function MingleEditorDrawer({
             />
             <textarea
               rows={2}
-              placeholder="Arrival instructions for confirmed guests…"
+              placeholder="Arrival instructions for confirmed Minglers…"
               value={form.arrival_instructions}
               onChange={(e) => setForm({ ...form, arrival_instructions: e.target.value })}
               className="w-full rounded-xl border border-border p-3 text-xs bg-[#FBF8F3]/40"
             />
             <textarea
               rows={3}
-              placeholder="Public mingle description…"
+              placeholder="Public Mingle description…"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full rounded-xl border border-border p-3 text-xs bg-[#FBF8F3]/40"
             />
           </div>
+        </form>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+        {/* Sticky Bottom Action Bar (Fitts's Law — always reachable without scrolling) */}
+        <div className="bg-white border-t border-brand-navy/10 px-6 py-3.5 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[11px] text-muted-foreground">
+            {intentTags.length > 0 ? `Tags: ${intentTags.join(", ")}` : "No intent tags selected"}
+          </span>
+          <div className="flex items-center gap-2.5">
             <Button type="button" variant="outline" onClick={onClose} className="rounded-xl text-xs">
               Cancel
             </Button>
             <Button
               type="submit"
+              form="mingle-editor-form"
               disabled={saving}
               className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold px-5"
             >
@@ -567,7 +744,7 @@ export function MingleEditorDrawer({
               {isEdit ? "Save Mingle" : "Create Mingle"}
             </Button>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   );

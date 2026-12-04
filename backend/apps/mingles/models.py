@@ -127,6 +127,11 @@ class Mingle(BaseModel):
         blank=True,
         help_text='Optional +/- seat count tolerance around gender_target.',
     )
+    intent_tags = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Multiple custom intent categories, e.g. ["Social", "Open to Romance", "New to London"].',
+    )
     min_attendance = models.PositiveIntegerField(
         null=True,
         blank=True,

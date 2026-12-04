@@ -213,67 +213,81 @@ function MingleDetailContent() {
   ];
 
   return (
-    <div className="mx-auto max-w-4xl px-5 py-8 md:py-12 text-left">
+    <div className="mx-auto max-w-5xl px-5 py-6 md:py-10 text-left">
       {/* Back Button */}
       <Link
         href="/browse"
-        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-brand-coral transition-colors"
+        className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-brand-coral transition-colors"
       >
         <ArrowLeft className="h-4 w-4" /> Back to Mingles
       </Link>
 
-      {/* Hero Cover */}
-      <div className="relative mb-8 aspect-[16/9] w-full overflow-hidden rounded-3xl bg-brand-stone/20 shadow-xs">
-        <Image
-          src={heroImage}
-          alt={mingle.title}
-          fill
-          priority
-          sizes="(max-width: 896px) 100vw, 896px"
-          className="h-full w-full object-cover"
-          unoptimized
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20" />
-      </div>
-
-      {/* Header Info */}
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex-1 min-w-[280px]">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="inline-block rounded-full bg-brand-coral/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-coral">
-              {mingle.experience_type_display || mingle.experience_type}
-            </span>
-            {mingle.is_curated && (
-              <span className="inline-block rounded-full bg-amber-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                mingler Curates
-              </span>
-            )}
-          </div>
-          <h1 className="font-heading text-3xl font-extrabold leading-tight text-brand-navy md:text-5xl">
-            {mingle.title}
-          </h1>
-          {mingle.is_curated && (
-            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
-              This is a <strong>mingler Curates</strong> experience hosted directly with our London curation team.
-              {mingle.referral_redeem_enabled === false &&
-                " Referral discounts do not apply to this curated event."}
-            </p>
-          )}
+      {/* Compact Above-the-Fold Snapshot: Image Left, Key Info Right (Meriam FINAL VERSION #5) */}
+      <div className="mb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* Left: Cover Photo */}
+        <div className="lg:col-span-6 relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-brand-stone/20 shadow-sm">
+          <Image
+            src={heroImage}
+            alt={mingle.title}
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 520px"
+            className="h-full w-full object-cover"
+            unoptimized
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/10" />
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleShare}
-            className="rounded-full border-border/80 px-4 text-xs font-bold uppercase tracking-wider text-brand-navy hover:text-brand-coral"
-          >
-            <Share2 className="w-3.5 h-3.5 mr-1.5" /> Share
-          </Button>
+        {/* Right: Essential Mingle Snapshot */}
+        <div className="lg:col-span-6 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block rounded-full bg-brand-coral/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-brand-coral">
+                {mingle.experience_type_display || mingle.experience_type}
+              </span>
+              {mingle.is_curated && (
+                <span className="inline-block rounded-full bg-amber-500 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                  mingler Curates
+                </span>
+              )}
+              {mingle.intent_tags?.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-block rounded-full bg-brand-navy/8 border border-brand-navy/15 px-3 py-1 text-xs font-bold text-brand-navy"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
 
-          <div className="text-right">
-            <div className="text-3xl font-extrabold text-brand-coral">£{priceDisplay}</div>
-            <div className="text-xs text-muted-foreground font-medium">per person</div>
+            <h1 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-tight text-brand-navy">
+              {mingle.title}
+            </h1>
+
+            <div className="flex items-center justify-between gap-4 pt-1 border-y border-border/60 py-3">
+              <div>
+                <div className="text-3xl font-extrabold text-brand-coral">£{priceDisplay}</div>
+                <div className="text-xs text-muted-foreground font-medium">
+                  per person {mingle.booking_fee_enabled !== false ? "+ £2.00 booking fee" : "(no booking fee)"}
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleShare}
+                className="rounded-full border-border/80 px-4 text-xs font-bold uppercase tracking-wider text-brand-navy hover:text-brand-coral"
+              >
+                <Share2 className="w-3.5 h-3.5 mr-1.5" /> Share
+              </Button>
+            </div>
+
+            {mingle.is_curated && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900">
+                This is a <strong>mingler Curates</strong> event hosted directly with our London curation team.
+                {mingle.referral_redeem_enabled === false &&
+                  " Referral discounts do not apply to this curated Mingle."}
+              </p>
+            )}
           </div>
         </div>
       </div>

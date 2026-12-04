@@ -165,6 +165,7 @@ class AdminMingleOperatorSerializer(serializers.ModelSerializer):
             'referral_redeem_enabled',
             'gender_target',
             'gender_tolerance',
+            'intent_tags',
             'min_attendance',
             'decision_deadline',
             'host_attending',

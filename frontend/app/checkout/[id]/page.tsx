@@ -655,7 +655,7 @@ function CheckoutContent() {
         href={`/mingles/${mingle.id}`}
         className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-brand-coral transition-colors mb-5"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to Experience
+        <ArrowLeft className="h-4 w-4" /> Back to Mingle
       </Link>
 
       <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -1462,9 +1462,16 @@ function CheckoutContent() {
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <span>
                 <strong>Free cancellation:</strong> 100% full refund (including booking fee) if
-                cancelled up to {mingle.cancellation_cutoff_hours || 48} hours before the experience.
+                cancelled up to {mingle.cancellation_cutoff_hours || 48} hours before the Mingle.
               </span>
             </div>
+
+            {/* Communications Responsibility Notice (Karim 29 Nov) */}
+            <p className="mt-3 text-[11px] text-muted-foreground leading-relaxed text-left">
+              Booking-related communications (including venue updates and last-minute SMS alerts)
+              will be sent to the email address and mobile number registered on your account. Please
+              ensure these remain up to date in <strong>My Mingler</strong>.
+            </p>
           </div>
         </div>
       </div>

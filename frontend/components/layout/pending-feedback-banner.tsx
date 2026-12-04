@@ -2,41 +2,30 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { MessageSquare, X } from "lucide-react";
+import { Heart, MessageSquare, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { getMyBookings } from "@/lib/api/bookings";
-import { Booking } from "@/types/booking";
+import {
+  getPendingFeedbackPrompt,
+  PendingFeedbackPrompt,
+} from "@/lib/api/interactions";
 
 export function PendingFeedbackBanner() {
   const { isAuthenticated } = useAuth();
-  const [pendingMingle, setPendingMingle] = React.useState<{
-    id: string;
-    title: string;
-  } | null>(null);
+  const [pending, setPending] = React.useState<PendingFeedbackPrompt | null>(null);
   const [dismissed, setDismissed] = React.useState(false);
 
   React.useEffect(() => {
     if (!isAuthenticated) {
+      setPending(null);
       return;
     }
 
     let cancelled = false;
     (async () => {
       try {
-        const res = await getMyBookings({ status: "confirmed", page_size: 10 });
-        if (cancelled) return;
-        const nowMs = Date.now();
-        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-        const recentCompleted = (res.results || []).find((b: Booking) => {
-          if (!b.captured_at || b.mingle?.status !== "completed") return false;
-          const eventMs = new Date(b.mingle.event_date).getTime();
-          return nowMs - eventMs >= 0 && nowMs - eventMs <= thirtyDaysMs;
-        });
-        if (recentCompleted?.mingle) {
-          setPendingMingle({
-            id: recentCompleted.mingle.id,
-            title: recentCompleted.mingle.title,
-          });
+        const res = await getPendingFeedbackPrompt();
+        if (!cancelled && res.pending) {
+          setPending(res.pending);
         }
       } catch {
         // non-fatal banner check
@@ -48,35 +37,55 @@ export function PendingFeedbackBanner() {
     };
   }, [isAuthenticated]);
 
-  if (!isAuthenticated || !pendingMingle || dismissed) {
+  if (!isAuthenticated || !pending || dismissed) {
     return null;
   }
+
+  const hasSelection = Boolean(pending.has_incoming_selection);
 
   return (
     <div
       role="status"
-      className="bg-brand-blue px-4 py-2.5 text-white text-xs sm:text-sm"
+      className={`px-4 py-2.5 text-white text-xs sm:text-sm ${
+        hasSelection
+          ? "bg-gradient-to-r from-brand-coral via-[#E84D54] to-brand-navy"
+          : "bg-brand-navy border-b border-brand-ivory/10"
+      }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2.5">
+          {hasSelection ? (
+            <Heart className="h-4 w-4 shrink-0 fill-white text-white animate-pulse" />
+          ) : (
+            <MessageSquare className="h-4 w-4 shrink-0 text-brand-coral" />
+          )}
           <span>
-            How was <strong>{pendingMingle.title}</strong>? Share your feedback &amp; connect with
-            attendees.
+            {hasSelection ? (
+              <>
+                <strong>Someone wants to mingle with you again</strong> &mdash; find out who by
+                reviewing <strong>{pending.mingle_title}</strong>!
+              </>
+            ) : (
+              <>
+                <strong>Rate your mingle:</strong> How was <strong>{pending.mingle_title}</strong>?
+                Share your feedback &amp; connect with Minglers you met.
+              </>
+            )}
           </span>
         </div>
         <div className="flex items-center gap-3 shrink-0">
           <Link
-            href={`/after-mingle/${pendingMingle.id}`}
-            className="rounded-full bg-white px-3.5 py-1 text-xs font-bold text-brand-navy hover:bg-brand-ivory transition-colors"
+            href={`/after-mingle/${pending.mingle_id}`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-xs font-bold text-brand-navy hover:bg-brand-ivory transition-colors shadow-xs"
           >
-            Leave feedback
+            {hasSelection && <Sparkles className="w-3 h-3 text-brand-coral" />}
+            {hasSelection ? "Review your mingle" : "Rate your mingle"}
           </Link>
           <button
             type="button"
             aria-label="Dismiss feedback reminder"
             onClick={() => setDismissed(true)}
-            className="text-white/75 hover:text-white"
+            className="text-white/75 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>

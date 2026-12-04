@@ -63,7 +63,40 @@ export interface Connection {
   mingle_date: string;
   matched_profile: PublicProfile;
   is_celebrated: boolean;
+  notify_on_my_events?: boolean;
   created_at: string;
+}
+
+export interface PendingFeedbackPrompt {
+  mingle_id: string;
+  mingle_title: string;
+  event_date: string;
+  has_incoming_selection: boolean;
+}
+
+export async function getPendingFeedbackPrompt(): Promise<{
+  success: boolean;
+  pending: PendingFeedbackPrompt | null;
+}> {
+  const response = await apiClient.get<{
+    success: boolean;
+    pending: PendingFeedbackPrompt | null;
+  }>("/interactions/pending-feedback/");
+  return response.data;
+}
+
+export async function updateConnectionNotifications(
+  connectionId: string,
+  notifyOnMyEvents: boolean
+): Promise<{ success: boolean; connection_id: string; notify_on_my_events: boolean }> {
+  const response = await apiClient.patch<{
+    success: boolean;
+    connection_id: string;
+    notify_on_my_events: boolean;
+  }>(`/interactions/connections/${connectionId}/notifications/`, {
+    notify_on_my_events: notifyOnMyEvents,
+  });
+  return response.data;
 }
 
 export interface ReportPayload {

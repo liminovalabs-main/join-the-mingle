@@ -51,6 +51,8 @@ export interface Mingle {
   user_waitlisted?: boolean;
   age_min?: number;
   age_max?: number;
+  intent_tags?: string[];
+  gender_target?: Record<string, number> | null;
   curator_notes?: string;
   cancellation_cutoff_hours?: number;
   arrival_instructions?: string;

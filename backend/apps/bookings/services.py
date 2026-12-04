@@ -105,8 +105,12 @@ class BookingService:
                     )
                 })
 
+            # Gender balance enforcement (when gender_target is configured by Admin)
+            cls._enforce_gender_balance(mingle, profile, places_booked)
+
             unit_price = mingle.ticket_price
-            booking_fee = Decimal('2.00') if getattr(mingle, 'booking_fee_enabled', True) else Decimal('0.00')
+            fee_per_place = Decimal('2.00') if getattr(mingle, 'booking_fee_enabled', True) else Decimal('0.00')
+            booking_fee = fee_per_place * places_booked
             total_amount = (unit_price * places_booked) + booking_fee
             commission_rate = mingle.venue.commission_rate if mingle.venue else Decimal('0.00')
 
@@ -121,6 +125,60 @@ class BookingService:
                 status='pending',
             )
             return booking
+
+    @classmethod
+    def _enforce_gender_balance(cls, mingle: Mingle, profile: Profile, places_to_add: int = 1) -> None:
+        """Enforce optional gender_target + gender_tolerance seat caps configured by Admin."""
+        target_map = getattr(mingle, 'gender_target', None)
+        if not isinstance(target_map, dict) or not target_map:
+            return
+
+        member_gender = (getattr(profile, 'gender', '') or '').strip().lower()
+        if not member_gender:
+            return
+
+        # Match case-insensitively (e.g. 'female'/'Female'/'woman', 'male'/'Male'/'man')
+        normalized_targets = {str(k).strip().lower(): int(v) for k, v in target_map.items() if v is not None}
+        aliases = {
+            'female': ('female', 'woman', 'women', 'f'),
+            'male': ('male', 'man', 'men', 'm'),
+        }
+        canonical = None
+        for key, alias_set in aliases.items():
+            if member_gender in alias_set:
+                canonical = key
+                break
+        lookup_keys = [member_gender] + ([canonical] if canonical else [])
+
+        cap = None
+        for lk in lookup_keys:
+            if lk in normalized_targets:
+                cap = normalized_targets[lk]
+                break
+        if cap is None:
+            return
+
+        tolerance = int(getattr(mingle, 'gender_tolerance', 0) or 0)
+        max_allowed = cap + tolerance
+
+        matching_genders = aliases.get(canonical, (member_gender,)) if canonical else (member_gender,)
+        current_count = (
+            Booking.objects.filter(
+                mingle=mingle,
+                status__in=ACTIVE_HOLD_STATUSES,
+                profile__isnull=False,
+            )
+            .filter(profile__gender__iregex=r'^(' + '|'.join(matching_genders) + r')$')
+            .aggregate(total=Sum('places_booked'))['total']
+            or 0
+        )
+
+        if current_count + places_to_add > max_allowed:
+            raise exceptions.ValidationError({
+                'non_field_errors': [
+                    'Spots for this group balance are currently full. Please join the waitlist and we will notify you if a place opens.'
+                ]
+            })
 
     @classmethod
     def cancel_booking(
@@ -326,6 +384,9 @@ class GroupBookingService:
             elif places > 1:
                 for pid in guest_profile_ids:
                     verified_friends.append(cls._validate_verified_friend(profile, pid, mingle))
+
+            # Gender balance enforcement (when gender_target is configured by Admin)
+            BookingService._enforce_gender_balance(mingle, profile, 1)
 
             # Determine settlement mode
             if places == 1:
@@ -664,6 +725,60 @@ class GroupBookingService:
             Booking.objects.filter(parent_booking=booking).update(status='cancelled', updated_at=now)
             ReferralService.release_reserved_reward(booking)
             return booking
+
+    @classmethod
+    def _enforce_gender_balance(cls, mingle: Mingle, profile: Profile, places_to_add: int = 1) -> None:
+        """Enforce optional gender_target + gender_tolerance seat caps configured by Admin."""
+        target_map = getattr(mingle, 'gender_target', None)
+        if not isinstance(target_map, dict) or not target_map:
+            return
+
+        member_gender = (getattr(profile, 'gender', '') or '').strip().lower()
+        if not member_gender:
+            return
+
+        # Match case-insensitively (e.g. 'female'/'Female'/'woman', 'male'/'Male'/'man')
+        normalized_targets = {str(k).strip().lower(): int(v) for k, v in target_map.items() if v is not None}
+        aliases = {
+            'female': ('female', 'woman', 'women', 'f'),
+            'male': ('male', 'man', 'men', 'm'),
+        }
+        canonical = None
+        for key, alias_set in aliases.items():
+            if member_gender in alias_set:
+                canonical = key
+                break
+        lookup_keys = [member_gender] + ([canonical] if canonical else [])
+
+        cap = None
+        for lk in lookup_keys:
+            if lk in normalized_targets:
+                cap = normalized_targets[lk]
+                break
+        if cap is None:
+            return
+
+        tolerance = int(getattr(mingle, 'gender_tolerance', 0) or 0)
+        max_allowed = cap + tolerance
+
+        matching_genders = aliases.get(canonical, (member_gender,)) if canonical else (member_gender,)
+        current_count = (
+            Booking.objects.filter(
+                mingle=mingle,
+                status__in=ACTIVE_HOLD_STATUSES,
+                profile__isnull=False,
+            )
+            .filter(profile__gender__iregex=r'^(' + '|'.join(matching_genders) + r')$')
+            .aggregate(total=Sum('places_booked'))['total']
+            or 0
+        )
+
+        if current_count + places_to_add > max_allowed:
+            raise exceptions.ValidationError({
+                'non_field_errors': [
+                    'Spots for this group balance are currently full. Please join the waitlist and we will notify you if a place opens.'
+                ]
+            })
 
     @classmethod
     def cancel_booking(

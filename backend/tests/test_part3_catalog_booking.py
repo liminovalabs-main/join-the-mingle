@@ -316,8 +316,8 @@ class TestPart3BookingEngine:
         booking_data = res.data['booking']
         assert booking_data['places_booked'] == 2
         assert float(booking_data['unit_price']) == 35.00
-        # Total amount includes the £2.00 platform booking fee (35 * 2 + 2 = 72)
-        assert float(booking_data['total_amount']) == 72.00
+        # Total amount includes the £2.00 per-person platform booking fee (35 * 2 + 2 * 2 = 74)
+        assert float(booking_data['total_amount']) == 74.00
         assert booking_data['status'] == 'pending'
 
         # Verify database record

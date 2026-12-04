@@ -102,6 +102,19 @@ export function MingleCard({ mingle, attendees = [], isVisitor = false }: Mingle
           {mingle.title}
         </h3>
 
+        {mingle.intent_tags && mingle.intent_tags.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {mingle.intent_tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full bg-brand-coral/10 border border-brand-coral/20 px-2.5 py-0.5 text-[10px] font-bold text-brand-coral"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs sm:text-sm text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-blue" />

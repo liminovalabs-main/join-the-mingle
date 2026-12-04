@@ -103,9 +103,9 @@ class TestBookingFeeAndStripeCheckout:
 
         assert booking.places_booked == 2
         assert booking.unit_price == Decimal("32.00")
-        assert booking.booking_fee == Decimal("2.00")
-        # Total should be (32 * 2) + 2 = 66.00
-        assert booking.total_amount == Decimal("66.00")
+        assert booking.booking_fee == Decimal("4.00")
+        # Total should be (32 * 2) + (2 * 2) = 68.00
+        assert booking.total_amount == Decimal("68.00")
         assert booking.status == "pending"
 
     @patch("stripe.checkout.Session.create")
@@ -136,8 +136,8 @@ class TestBookingFeeAndStripeCheckout:
         # Ticket item
         assert line_items[0]["price_data"]["unit_amount"] == 3200
         assert line_items[0]["quantity"] == 2
-        # Booking fee item
-        assert line_items[1]["price_data"]["unit_amount"] == 200
+        # Booking fee item (£2.00 per person x 2 = £4.00 = 400p)
+        assert line_items[1]["price_data"]["unit_amount"] == 400
         assert line_items[1]["quantity"] == 1
         assert line_items[1]["price_data"]["product_data"]["name"] == "Mingler Booking Fee"
 

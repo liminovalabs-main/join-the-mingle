@@ -78,6 +78,7 @@ class ConnectionSerializer(serializers.ModelSerializer):
     matched_profile = serializers.SerializerMethodField()
     mingle_title = serializers.CharField(source='mingle.title', read_only=True)
     mingle_date = serializers.DateField(source='mingle.event_date', read_only=True)
+    notify_on_my_events = serializers.SerializerMethodField()
 
     class Meta:
         model = Connection
@@ -88,9 +89,17 @@ class ConnectionSerializer(serializers.ModelSerializer):
             'mingle_date',
             'matched_profile',
             'is_celebrated',
+            'notify_on_my_events',
             'created_at',
         ]
         read_only_fields = fields
+
+    def get_notify_on_my_events(self, obj: Connection) -> bool:
+        request = self.context.get('request')
+        current_profile = request.user.profile if (request and request.user and request.user.is_authenticated) else None
+        if current_profile and obj.profile_a_id == current_profile.id:
+            return bool(obj.notify_profile_a_events)
+        return bool(obj.notify_profile_b_events)
 
     @extend_schema_field(PublicProfileSerializer)
     def get_matched_profile(self, obj: Connection):

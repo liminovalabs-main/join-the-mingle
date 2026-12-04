@@ -280,7 +280,7 @@ class AdminMingleDetailView(APIView):
         serializer = AdminMingleOperatorSerializer(mingle, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         updated = MingleOperatorService.update_operator_settings(mingle, serializer.validated_data)
-        for field in ('title', 'description', 'experience_type', 'event_date', 'start_time', 'duration_minutes', 'ticket_price', 'capacity', 'age_min', 'age_max', 'hero_image', 'status', 'curator_notes', 'cancellation_cutoff_hours'):
+        for field in ('title', 'description', 'experience_type', 'event_date', 'start_time', 'duration_minutes', 'ticket_price', 'capacity', 'age_min', 'age_max', 'hero_image', 'intent_tags', 'gender_target', 'gender_tolerance', 'status', 'curator_notes', 'cancellation_cutoff_hours'):
             if field in serializer.validated_data:
                 setattr(updated, field, serializer.validated_data[field])
         updated.clean()

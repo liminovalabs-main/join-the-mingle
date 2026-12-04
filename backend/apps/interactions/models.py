@@ -76,6 +76,14 @@ class Connection(BaseModel):
     )
     disconnected_at = models.DateTimeField(null=True, blank=True)
     share_future_bookings = models.BooleanField(default=False)
+    notify_profile_a_events = models.BooleanField(
+        default=True,
+        help_text='Whether profile_a shares upcoming Mingle notifications with profile_b.',
+    )
+    notify_profile_b_events = models.BooleanField(
+        default=True,
+        help_text='Whether profile_b shares upcoming Mingle notifications with profile_a.',
+    )
 
     class Meta:
         db_table = 'connections'

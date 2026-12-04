@@ -32,6 +32,7 @@ import {
   respondFriendRequest,
   searchFriends,
   sendFriendRequest,
+  updateConnectionNotifications,
   updateConnectionSharing,
 } from "@/lib/api/interactions";
 import { extractErrorMessage } from "@/lib/api/client";
@@ -168,6 +169,22 @@ export function MemberConnectionsTab() {
       toast.error(extractErrorMessage(err));
     } finally {
       setRespondingId(null);
+    }
+  };
+
+  const handleToggleEventNotifications = async (conn: EnrichedConnection, nextVal: boolean) => {
+    setConnections((prev) =>
+      prev.map((c) => (c.id === conn.id ? { ...c, notify_on_my_events: nextVal } : c))
+    );
+    try {
+      await updateConnectionNotifications(conn.id, nextVal);
+      toast.success(
+        nextVal
+          ? `${conn.matched_profile.display_name} will be notified about Mingles you join.`
+          : `Event notifications turned off for ${conn.matched_profile.display_name} (connection kept).`
+      );
+    } catch {
+      toast.error("Could not update notification preference.");
     }
   };
 
@@ -656,18 +673,32 @@ export function MemberConnectionsTab() {
                     </div>
                   </div>
 
-                  {/* Per-Connection Privacy, Silent Disconnect & Confidential Report Bar */}
+                  {/* Per-Connection Notification Toggle (Default ON), Privacy, Silent Disconnect & Report Bar */}
                   <div className="pt-3 border-t border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <label className="inline-flex items-center gap-2 text-muted-foreground cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(conn.share_future_bookings)}
-                        onChange={(e) => handleToggleSharing(conn, e.target.checked)}
-                        className="rounded accent-brand-coral"
-                      />
-                      <Share2 className="w-3.5 h-3.5 text-brand-navy/70" />
-                      <span>Share my future mingle bookings with {profile.display_name.split(" ")[0]}</span>
-                    </label>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <label className="inline-flex items-center gap-2 text-brand-navy font-medium cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={conn.notify_on_my_events !== false}
+                          onChange={(e) => handleToggleEventNotifications(conn, e.target.checked)}
+                          className="rounded accent-brand-coral"
+                        />
+                        <span>
+                          Notify {profile.display_name.split(" ")[0]} about Mingles I join
+                        </span>
+                      </label>
+
+                      <label className="inline-flex items-center gap-2 text-muted-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(conn.share_future_bookings)}
+                          onChange={(e) => handleToggleSharing(conn, e.target.checked)}
+                          className="rounded accent-brand-coral"
+                        />
+                        <Share2 className="w-3.5 h-3.5 text-brand-navy/70" />
+                        <span>Share future bookings</span>
+                      </label>
+                    </div>
 
                     <div className="flex items-center gap-4">
                       <button

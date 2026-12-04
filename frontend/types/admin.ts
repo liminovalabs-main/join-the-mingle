@@ -131,8 +131,9 @@ export interface AdminMingleOperatorItem {
   booking_fee_enabled: boolean;
   referral_earn_enabled: boolean;
   referral_redeem_enabled: boolean;
-  gender_target?: string;
+  gender_target?: Record<string, number> | null;
   gender_tolerance?: number | null;
+  intent_tags?: string[];
   min_attendance?: number;
   decision_deadline?: string | null;
   host_attending: boolean;

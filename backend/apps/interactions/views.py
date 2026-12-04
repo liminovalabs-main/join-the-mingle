@@ -522,3 +522,90 @@ class SafetyReportCreateView(APIView):
             {'success': True, 'report': SafetyReportSerializer(report).data},
             status=status.HTTP_201_CREATED,
         )
+
+
+class PendingFeedbackPromptView(APIView):
+    """Returns the user's most recent completed Mingle awaiting feedback + incoming selection signal."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.bookings.models import Booking
+        from apps.interactions.models import Feedback, MingleSelection
+
+        profile = request.user.profile
+        cutoff_date = timezone.now().date() - timedelta(days=30)
+
+        completed_bookings = (
+            Booking.objects.select_related('mingle')
+            .filter(
+                profile=profile,
+                status='confirmed',
+                captured_at__isnull=False,
+                is_known_no_show=False,
+                mingle__status='completed',
+                mingle__event_date__gte=cutoff_date,
+            )
+            .order_by('-mingle__event_date')
+        )
+
+        reviewed_ids = set(
+            Feedback.objects.filter(author=profile).values_list('mingle_id', flat=True)
+        )
+
+        for b in completed_bookings:
+            if b.mingle_id in reviewed_ids:
+                continue
+            has_incoming_selection = MingleSelection.objects.filter(
+                mingle_id=b.mingle_id,
+                target=profile,
+            ).exists()
+            return Response({
+                'success': True,
+                'pending': {
+                    'mingle_id': str(b.mingle_id),
+                    'mingle_title': b.mingle.title,
+                    'event_date': b.mingle.event_date.isoformat(),
+                    'has_incoming_selection': has_incoming_selection,
+                },
+            })
+
+        return Response({'success': True, 'pending': None})
+
+
+class ConnectionNotificationsView(APIView):
+    """Toggle whether a connected Mingler receives notifications about the caller's upcoming Mingles."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, id):
+        from django.db.models import Q
+        from apps.interactions.models import Connection
+
+        profile = request.user.profile
+        conn = (
+            Connection.objects.filter(id=id, disconnected_at__isnull=True)
+            .filter(Q(profile_a=profile) | Q(profile_b=profile))
+            .first()
+        )
+        if not conn:
+            return Response(
+                {'error': {'message': 'Connection not found.'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        enabled = bool(request.data.get('notify_on_my_events', True))
+        if conn.profile_a_id == profile.id:
+            conn.notify_profile_a_events = enabled
+            conn.save(update_fields=['notify_profile_a_events', 'updated_at'])
+        else:
+            conn.notify_profile_b_events = enabled
+            conn.save(update_fields=['notify_profile_b_events', 'updated_at'])
+
+        return Response({
+            'success': True,
+            'connection_id': str(conn.id),
+            'notify_on_my_events': enabled,
+        })
