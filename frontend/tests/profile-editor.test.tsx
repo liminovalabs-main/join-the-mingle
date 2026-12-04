@@ -23,6 +23,7 @@ describe("ProfileEditor (Defect #6 Regex Validation & UK GDPR Verification)", ()
         email: "alex@mingler.co.uk",
         display_name: "Alex",
         role: "member",
+        referral_code: "MING-TEST77",
         interests: ["Wine Tasting"],
       })
     );
@@ -144,5 +145,19 @@ describe("ProfileEditor (Defect #6 Regex Validation & UK GDPR Verification)", ()
 
     expect(screen.getByText(/ready to upload: my-new-avatar.png/i)).toBeInTheDocument();
     expect(mockCreateObjectURL).toHaveBeenCalledWith(file);
+  });
+
+  it("renders Referral Code & Rewards hub directly inside My Profile with copy and share actions", () => {
+    render(
+      <AuthProvider>
+        <ProfileEditor />
+      </AuthProvider>
+    );
+
+    expect(screen.getByText(/Your Referral Code & Rewards/i)).toBeInTheDocument();
+    expect(screen.getByTestId("member-referral-code")).toHaveTextContent("MING-TEST77");
+    expect(screen.getByRole("button", { name: /Copy Code/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copy Invite Link/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Share via WhatsApp/i })).toBeInTheDocument();
   });
 });

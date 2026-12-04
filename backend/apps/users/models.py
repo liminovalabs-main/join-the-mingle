@@ -27,6 +27,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         ('venue_manager', 'Venue Manager'),
         ('admin', 'Platform Admin'),
     )
+    ACCOUNT_STATUS_CHOICES = (
+        ('active', 'Active'),
+        ('suspended', 'Suspended'),
+        ('blocked', 'Blocked'),
+        ('removed', 'Removed'),
+    )
 
     id = models.UUIDField(
         primary_key=True,
@@ -53,6 +59,21 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=False,
         help_text='Designates whether this user has verified their email address.',
     )
+    account_status = models.CharField(
+        max_length=20,
+        choices=ACCOUNT_STATUS_CHOICES,
+        default='active',
+        db_index=True,
+    )
+    account_status_reason = models.TextField(blank=True)
+    moderated_by = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='moderated_users',
+    )
+    moderated_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = UserManager()
@@ -82,12 +103,23 @@ class Profile(models.Model):
     GENDER_CHOICES = (
         ('Male', 'Male'),
         ('Female', 'Female'),
+        ('Non-binary', 'Non-binary'),
         ('Prefer not to say', 'Prefer not to say'),
     )
     RELATIONSHIP_CHOICES = (
         ('Single', 'Single'),
+        ('In a relationship', 'In a relationship'),
         ('Married', 'Married'),
-        ("It's complicated", "It's complicated"),
+        ('Prefer not to say', 'Prefer not to say'),
+    )
+    IDENTITY_STATUS_CHOICES = (
+        ('unverified', 'Unverified'),
+        ('pending', 'Pending'),
+        ('verified', 'Verified'),
+        ('dob_mismatch_retry', 'DOB Mismatch Retry'),
+        ('pending_admin_review', 'Pending Admin Review'),
+        ('failed', 'Failed'),
+        ('failed_underage', 'Underage Blocked'),
     )
 
     instagram_validator = RegexValidator(
@@ -97,6 +129,10 @@ class Profile(models.Model):
     linkedin_validator = RegexValidator(
         regex=r'^https?://(www\.)?linkedin\.com/in/[\w-]+/?$',
         message='Enter a valid LinkedIn profile URL (e.g., https://linkedin.com/in/your-name).',
+    )
+    e164_validator = RegexValidator(
+        regex=r'^\+[1-9]\d{6,14}$',
+        message='Enter a valid E.164 mobile number (e.g. +447700900123).',
     )
 
     id = models.UUIDField(
@@ -110,6 +146,16 @@ class Profile(models.Model):
         related_name='profile',
     )
     display_name = models.CharField(max_length=100)
+    legal_first_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Private legal first name for Stripe Identity validation.',
+    )
+    legal_last_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Private legal last name for Stripe Identity validation.',
+    )
     photo = models.ImageField(
         upload_to='profiles/',
         max_length=500,
@@ -127,12 +173,52 @@ class Profile(models.Model):
         choices=RELATIONSHIP_CHOICES,
         blank=True,
     )
+    share_relationship_status = models.BooleanField(default=False)
     date_of_birth = models.DateField(
         null=True,
         blank=True,
         help_text='UK GDPR Private — Never exposed publicly.',
     )
     is_age_verified = models.BooleanField(default=False)
+    identity_status = models.CharField(
+        max_length=24,
+        choices=IDENTITY_STATUS_CHOICES,
+        default='unverified',
+        db_index=True,
+    )
+    stripe_identity_session_id = models.CharField(max_length=120, blank=True)
+    processed_identity_session_id = models.CharField(max_length=120, blank=True)
+    identity_verified_at = models.DateTimeField(null=True, blank=True)
+    dob_mismatch_count = models.PositiveSmallIntegerField(default=0)
+    name_discrepancy_flagged = models.BooleanField(default=False, db_index=True)
+    name_discrepancy_note = models.CharField(max_length=255, blank=True)
+    mobile_number = models.CharField(
+        max_length=20,
+        blank=True,
+        validators=[e164_validator],
+        help_text='Private E.164 mobile number for SMS verification and urgent event alerts.',
+    )
+    mobile_verified_at = models.DateTimeField(null=True, blank=True)
+    referred_by = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='referred_profiles',
+    )
+    referral_code = models.CharField(
+        max_length=24,
+        unique=True,
+        blank=True,
+        null=True,
+        db_index=True,
+    )
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    privacy_accepted_at = models.DateTimeField(null=True, blank=True)
+    terms_version = models.CharField(max_length=24, default='placeholder-v0')
+    privacy_version = models.CharField(max_length=24, default='placeholder-v0')
+    share_bookings_default = models.BooleanField(default=False)
+    marketing_consent = models.BooleanField(default=False)
     bio = models.TextField(blank=True)
     interests = models.JSONField(
         default=list,
@@ -158,6 +244,13 @@ class Profile(models.Model):
         db_table = 'profiles'
         verbose_name = 'Profile'
         verbose_name_plural = 'Profiles'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['mobile_number'],
+                condition=models.Q(mobile_number__gt=''),
+                name='uniq_nonempty_profile_mobile_number',
+            ),
+        ]
 
     def __str__(self) -> str:
         return f'{self.display_name} ({self.user.email})'

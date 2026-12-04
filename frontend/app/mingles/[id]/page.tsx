@@ -21,7 +21,12 @@ import { AttendeesSection } from "@/components/mingles/attendees-section";
 import { MingleVenueSection } from "@/components/mingles/mingle-venue-section";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { getMingle, getMingleAttendees } from "@/lib/api/mingles";
+import {
+  getMingle,
+  getMingleAttendees,
+  joinMingleWaitlist,
+  leaveMingleWaitlist,
+} from "@/lib/api/mingles";
 import { PublicProfile } from "@/types/auth";
 import { Mingle } from "@/types/mingle";
 
@@ -56,6 +61,8 @@ function MingleDetailContent() {
   const [mingle, setMingle] = useState<Mingle | null>(null);
   const [attendees, setAttendees] = useState<PublicProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [waitlisted, setWaitlisted] = useState(false);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
 
   useEffect(() => {
     if (!mingleId) return;
@@ -65,11 +72,12 @@ function MingleDetailContent() {
 
     Promise.all([
       getMingle(mingleId).catch(() => null),
-      getMingleAttendees(mingleId).catch(() => null),
+      isVisitor ? Promise.resolve(null) : getMingleAttendees(mingleId).catch(() => null),
     ])
       .then(([mingleData, attendeesData]) => {
         if (!isMounted) return;
         setMingle(mingleData);
+        setWaitlisted(Boolean(mingleData?.user_waitlisted));
         if (attendeesData?.attendees) {
           setAttendees(attendeesData.attendees);
         }
@@ -81,7 +89,31 @@ function MingleDetailContent() {
     return () => {
       isMounted = false;
     };
-  }, [mingleId, user]);
+  }, [mingleId, user, isVisitor]);
+
+  const handleToggleWaitlist = async () => {
+    if (!user) {
+      openModal("login");
+      return;
+    }
+    if (!mingle) return;
+    setWaitlistBusy(true);
+    try {
+      if (waitlisted) {
+        await leaveMingleWaitlist(mingle.id);
+        setWaitlisted(false);
+        toast.success("Removed from waitlist.");
+      } else {
+        await joinMingleWaitlist(mingle.id);
+        setWaitlisted(true);
+        toast.success("You're on the waitlist! We'll email you if a spot opens.");
+      }
+    } catch {
+      toast.error("Could not update waitlist status. Please check your profile date of birth.");
+    } finally {
+      setWaitlistBusy(false);
+    }
+  };
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -144,19 +176,25 @@ function MingleDetailContent() {
   const facts = [
     {
       icon: MapPin,
-      label: "Venue",
-      value: `${mingle.venue?.name || "London"}, ${mingle.venue?.area || "Central"}`,
+      label: mingle.venue ? "Venue" : "Area",
+      value: mingle.venue
+        ? `${mingle.venue.name}, ${mingle.venue.area}`
+        : `${mingle.approximate_area || "London"} (Sign in for exact venue)`,
     },
     {
       icon: Calendar,
       label: "Date",
       value: formatDateFull(mingle.event_date),
     },
-    {
-      icon: Clock,
-      label: "Start Time",
-      value: mingle.start_time?.slice(0, 5) || "19:00",
-    },
+    ...(mingle.start_time
+      ? [
+          {
+            icon: Clock,
+            label: "Start Time",
+            value: mingle.start_time.slice(0, 5),
+          },
+        ]
+      : []),
     {
       icon: Hourglass,
       label: "Duration",
@@ -201,12 +239,26 @@ function MingleDetailContent() {
       {/* Header Info */}
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div className="flex-1 min-w-[280px]">
-          <span className="mb-3 inline-block rounded-full bg-brand-coral/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-coral">
-            {mingle.experience_type_display || mingle.experience_type}
-          </span>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="inline-block rounded-full bg-brand-coral/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-coral">
+              {mingle.experience_type_display || mingle.experience_type}
+            </span>
+            {mingle.is_curated && (
+              <span className="inline-block rounded-full bg-amber-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                mingler Curates
+              </span>
+            )}
+          </div>
           <h1 className="font-heading text-3xl font-extrabold leading-tight text-brand-navy md:text-5xl">
             {mingle.title}
           </h1>
+          {mingle.is_curated && (
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+              This is a <strong>mingler Curates</strong> experience hosted directly with our London curation team.
+              {mingle.referral_redeem_enabled === false &&
+                " Referral discounts do not apply to this curated event."}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -267,8 +319,33 @@ function MingleDetailContent() {
         </p>
       </div>
 
-      {/* Venue Section */}
-      <MingleVenueSection venueSummary={mingle.venue} />
+      {/* Confirmed & Settled On-the-Day Arrival Logistics (Tier 3 Only) */}
+      {(mingle.arrival_instructions || mingle.meeting_point || mingle.contact_name) && (
+        <section className="mb-10 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 space-y-2">
+          <h2 className="font-heading text-lg font-bold text-emerald-950">
+            Your confirmed arrival logistics
+          </h2>
+          {mingle.meeting_point && (
+            <p className="text-sm text-emerald-900">
+              <strong>Meeting point:</strong> {mingle.meeting_point}
+            </p>
+          )}
+          {mingle.arrival_instructions && (
+            <p className="text-sm text-emerald-900 whitespace-pre-line">
+              {mingle.arrival_instructions}
+            </p>
+          )}
+          {(mingle.contact_name || mingle.contact_phone) && (
+            <p className="text-xs text-emerald-800 pt-1">
+              On-the-day contact: {mingle.contact_name}
+              {mingle.contact_phone ? ` (${mingle.contact_phone})` : ""}
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Venue Section (Tier 2+ Only) */}
+      {mingle.venue && <MingleVenueSection venueSummary={mingle.venue} />}
 
       {/* Dynamic Attendee Roster (Base44 Defect #5 Fix) */}
       <AttendeesSection
@@ -300,22 +377,31 @@ function MingleDetailContent() {
             )}
           </div>
 
-          <Button
-            variant="coral"
-            disabled={isPast || isSoldOut}
-            onClick={handleJoinClick}
-            className="w-full sm:w-auto h-12 rounded-full px-8 text-sm font-bold uppercase tracking-wider shadow-lg shadow-brand-coral/20"
-          >
-            {isPast ? (
-              "Event Ended"
-            ) : isSoldOut ? (
-              "Sold Out"
-            ) : (
-              <>
-                Join this Mingle <Sparkles className="ml-2 h-4 w-4" />
-              </>
-            )}
-          </Button>
+          {isSoldOut && !isPast ? (
+            <Button
+              variant={waitlisted ? "outline" : "coral"}
+              isLoading={waitlistBusy}
+              onClick={handleToggleWaitlist}
+              className="w-full sm:w-auto h-12 rounded-full px-8 text-sm font-bold uppercase tracking-wider"
+            >
+              {waitlisted ? "Leave Waitlist" : "Join Waitlist"}
+            </Button>
+          ) : (
+            <Button
+              variant="coral"
+              disabled={isPast}
+              onClick={handleJoinClick}
+              className="w-full sm:w-auto h-12 rounded-full px-8 text-sm font-bold uppercase tracking-wider shadow-lg shadow-brand-coral/20"
+            >
+              {isPast ? (
+                "Event Ended"
+              ) : (
+                <>
+                  Join this mingle <Sparkles className="ml-2 h-4 w-4" />
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </div>

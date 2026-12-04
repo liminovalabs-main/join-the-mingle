@@ -183,3 +183,193 @@ The Mingler Team
     except Exception as exc:
         logger.exception("Failed to dispatch mutual match notification for Connection %s: %s", connection_id, exc)
         raise self.retry(exc=exc)
+
+
+@shared_task(name='apps.notifications.tasks.send_24h_practical_emails')
+def send_24h_practical_emails() -> dict:
+    """Send 24h practical venue/arrival logistics emails to settled confirmed attendees."""
+    from datetime import timedelta
+    from apps.bookings.services import _get_mingle_start_dt
+    from apps.mingles.models import Mingle
+    from apps.notifications.services import NotificationService
+
+    now = timezone.now()
+    window_start = now + timedelta(hours=23)
+    window_end = now + timedelta(hours=25)
+    sent = 0
+
+    for mingle in Mingle.objects.select_related('venue').filter(status='published'):
+        start_dt = _get_mingle_start_dt(mingle)
+        if not (window_start <= start_dt <= window_end):
+            continue
+        bookings = Booking.objects.select_related('profile', 'profile__user').filter(
+            mingle=mingle,
+            status='confirmed',
+            captured_at__isnull=False,
+            profile__isnull=False,
+            profile__user__account_status='active',
+        )
+        venue_info = f"{mingle.venue.name}, {mingle.venue.address}, {mingle.venue.postcode}" if mingle.venue else "London"
+        for booking in bookings:
+            body = (
+                f"Hi {booking.profile.display_name},\n\n"
+                f"{mingle.title} starts tomorrow at {mingle.start_time.strftime('%H:%M')}!\n"
+                f"Venue: {venue_info}\n"
+                f"Meeting point: {mingle.meeting_point or 'Main reception'}\n"
+                f"Arrival instructions: {mingle.arrival_instructions or 'Arrive 10 minutes early and ask for mingler.'}\n\n"
+                "— The mingler team"
+            )
+            if NotificationService.send_email_with_log(
+                recipient_email=booking.profile.user.email,
+                subject=f"Tomorrow: Practical details for {mingle.title}",
+                text_body=body,
+                comm_type='practical_24h',
+                booking=booking,
+                recipient_profile=booking.profile,
+            ):
+                sent += 1
+    return {'sent': sent}
+
+
+@shared_task(name='apps.notifications.tasks.send_3h_twilio_sms_reminders')
+def send_3h_twilio_sms_reminders() -> dict:
+    """Send 3h Twilio SMS reminders to settled confirmed attendees with verified mobile."""
+    from datetime import timedelta
+    from apps.bookings.services import _get_mingle_start_dt
+    from apps.mingles.models import Mingle
+    from apps.notifications.models import NotificationDeliveryLog
+    from apps.notifications.services import NotificationService
+
+    now = timezone.now()
+    window_start = now + timedelta(hours=2)
+    window_end = now + timedelta(hours=4)
+    sent = 0
+
+    for mingle in Mingle.objects.select_related('venue').filter(status='published'):
+        start_dt = _get_mingle_start_dt(mingle)
+        if not (window_start <= start_dt <= window_end):
+            continue
+        bookings = Booking.objects.select_related('profile', 'profile__user').filter(
+            mingle=mingle,
+            status='confirmed',
+            captured_at__isnull=False,
+            profile__isnull=False,
+            profile__mobile_verified_at__isnull=False,
+            profile__user__account_status='active',
+        ).exclude(profile__mobile_number='')
+        for booking in bookings:
+            if NotificationDeliveryLog.objects.filter(
+                booking=booking,
+                comm_type='reminder_3h',
+                channel='sms',
+            ).exists():
+                continue
+            sms_body = (
+                f"mingler reminder: {mingle.title} starts at {mingle.start_time.strftime('%H:%M')} today. "
+                f"Meeting point: {mingle.meeting_point or 'Main reception'}."
+            )
+            NotificationService.send_twilio_sms(
+                mobile_number=booking.profile.mobile_number,
+                body=sms_body,
+                comm_type='reminder_3h',
+                booking=booking,
+                recipient_profile=booking.profile,
+            )
+            sent += 1
+    return {'sent': sent}
+
+
+@shared_task(name='apps.notifications.tasks.send_founder_decision_deadline_alerts')
+def send_founder_decision_deadline_alerts() -> dict:
+    """Alert founders/admins when a mingle hits decision_deadline below min_attendance."""
+    from django.core.cache import cache
+    from django.db.models import Sum
+    from apps.mingles.models import Mingle
+    from apps.notifications.services import NotificationService
+    from apps.users.models import User
+
+    now = timezone.now()
+    alerted = 0
+    admins = list(User.objects.filter(role='admin', account_status='active').select_related('profile'))
+    if not admins:
+        return {'alerted': 0}
+
+    for mingle in Mingle.objects.filter(
+        status='published',
+        decision_deadline__isnull=False,
+        decision_deadline__lte=now,
+    ):
+        cache_key = f'founder_decision_alert:{mingle.id}'
+        if cache.get(cache_key):
+            continue
+        confirmed_places = (
+            Booking.objects.filter(
+                mingle=mingle,
+                status='confirmed',
+                captured_at__isnull=False,
+            ).aggregate(total=Sum('places_booked'))['total']
+            or 0
+        )
+        if confirmed_places >= mingle.min_attendance:
+            continue
+
+        for admin in admins:
+            if hasattr(admin, 'profile'):
+                NotificationService.create_in_app_notification(
+                    profile=admin.profile,
+                    notif_type='system',
+                    title=f'Decision deadline reached: {mingle.title}',
+                    body=f'Confirmed attendance ({confirmed_places}) is below minimum ({mingle.min_attendance}).',
+                    action_url='/admin',
+                )
+        cache.set(cache_key, '1', timeout=86400)
+        alerted += 1
+
+    return {'alerted': alerted}
+
+
+@shared_task(name='apps.notifications.tasks.send_morning_after_feedback_emails')
+def send_morning_after_feedback_emails() -> dict:
+    """Daily 09:00 Europe/London job sending morning-after feedback prompts (48h lookback)."""
+    from datetime import timedelta
+    from apps.bookings.services import _get_mingle_start_dt
+    from apps.interactions.models import Feedback
+    from apps.mingles.models import Mingle
+    from apps.notifications.services import NotificationService
+
+    now = timezone.now()
+    lookback = now - timedelta(hours=48)
+    sent = 0
+
+    for mingle in Mingle.objects.filter(status='completed'):
+        start_dt = _get_mingle_start_dt(mingle)
+        if start_dt < lookback or start_dt > now:
+            continue
+        bookings = Booking.objects.select_related('profile', 'profile__user').filter(
+            mingle=mingle,
+            status='confirmed',
+            captured_at__isnull=False,
+            profile__isnull=False,
+            profile__user__account_status='active',
+        )
+        for booking in bookings:
+            if Feedback.objects.filter(mingle=mingle, profile=booking.profile).exists():
+                continue
+            frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+            feedback_url = f"{frontend_url}/after-mingle/{mingle.id}"
+            body = (
+                f"Hi {booking.profile.display_name},\n\n"
+                f"Thanks for joining {mingle.title}! Share your quick feedback and select people you'd like to connect with: "
+                f"{feedback_url}\n\n"
+                "— The mingler team"
+            )
+            if NotificationService.send_email_with_log(
+                recipient_email=booking.profile.user.email,
+                subject=f"How was {mingle.title}? Share your feedback",
+                text_body=body,
+                comm_type='morning_after_feedback',
+                booking=booking,
+                recipient_profile=booking.profile,
+            ):
+                sent += 1
+    return {'sent': sent}

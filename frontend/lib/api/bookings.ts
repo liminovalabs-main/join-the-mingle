@@ -1,11 +1,16 @@
 import { apiClient } from "./client";
 import {
+  AcceptInvitationPayload,
+  AcceptInvitationResponse,
   Booking,
   CancelBookingResponse,
   CheckoutSessionPayload,
   CheckoutSessionResponse,
   CreateBookingPayload,
   CreateBookingResponse,
+  GroupCheckoutPayload,
+  GroupCheckoutResponse,
+  InvitationPreviewResponse,
   MyBookingsFilterParams,
   PaginatedBookingsResponse,
 } from "@/types/booking";
@@ -75,6 +80,58 @@ export async function getBookingCalendarBlob(bookingId: string): Promise<Blob> {
   const res = await apiClient.get(`/bookings/${bookingId}/calendar/`, {
     responseType: "blob",
   });
+  return res.data;
+}
+
+/**
+ * Initiate a 1–4 seat group or single checkout with FEFO referral auto-apply.
+ */
+export async function createGroupCheckout(
+  payload: GroupCheckoutPayload
+): Promise<GroupCheckoutResponse> {
+  const res = await apiClient.post<GroupCheckoutResponse>(
+    "/bookings/group-checkout/",
+    payload
+  );
+  return res.data;
+}
+
+/**
+ * Preview a held group seat invitation by invite token.
+ */
+export async function getInvitation(
+  inviteToken: string
+): Promise<InvitationPreviewResponse> {
+  const res = await apiClient.get<InvitationPreviewResponse>(
+    `/bookings/invitations/${encodeURIComponent(inviteToken)}/`
+  );
+  return res.data;
+}
+
+/**
+ * Accept a held group seat invitation.
+ */
+export async function acceptInvitation(
+  inviteToken: string,
+  payload?: AcceptInvitationPayload
+): Promise<AcceptInvitationResponse> {
+  const res = await apiClient.post<AcceptInvitationResponse>(
+    `/bookings/invitations/${encodeURIComponent(inviteToken)}/accept/`,
+    payload || {}
+  );
+  return res.data;
+}
+
+/**
+ * Abandon a checkout_pending hold and release any reserved referral reward.
+ */
+export async function abandonCheckout(
+  bookingId: string
+): Promise<{ success: boolean; booking: Booking }> {
+  const res = await apiClient.post<{ success: boolean; booking: Booking }>(
+    `/bookings/${bookingId}/abandon-checkout/`,
+    {}
+  );
   return res.data;
 }
 

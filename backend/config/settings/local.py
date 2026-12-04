@@ -40,10 +40,20 @@ else:
 CORS_ALLOW_ALL_ORIGINS = True
 
 # ──────────────────────────────────────────────
-# Disable throttling in development
+# Cache Fallback for Local Development & Testing
+# ──────────────────────────────────────────────
+if os.environ.get('USE_SQLITE', '').lower() in ('1', 'true', 'yes') or not os.environ.get('REDIS_URL'):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'mingler-local-cache',
+        }
+    }
+
+# ──────────────────────────────────────────────
+# Disable global throttling in development while retaining ScopedRateThrottle keys
 # ──────────────────────────────────────────────
 REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = ()
-REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {}
 
 # ──────────────────────────────────────────────
 # Optional SQLite for host testing without Docker

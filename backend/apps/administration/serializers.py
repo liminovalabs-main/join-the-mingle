@@ -133,3 +133,71 @@ class CommissionSettingUpdateSerializer(serializers.Serializer):
         default='',
         help_text="Audit log reason for this commission update.",
     )
+
+
+class AdminMingleOperatorSerializer(serializers.ModelSerializer):
+    """Admin operator serializer for creating/updating Mingles with curates & host controls."""
+
+    venue_name = serializers.CharField(source='venue.name', read_only=True)
+
+    class Meta:
+        from apps.mingles.models import Mingle
+        model = Mingle
+        fields = [
+            'id',
+            'venue',
+            'venue_name',
+            'title',
+            'description',
+            'experience_type',
+            'event_date',
+            'start_time',
+            'duration_minutes',
+            'ticket_price',
+            'capacity',
+            'age_min',
+            'age_max',
+            'status',
+            'is_curated',
+            'booking_fee_enabled',
+            'referral_earn_enabled',
+            'referral_redeem_enabled',
+            'gender_target',
+            'gender_tolerance',
+            'min_attendance',
+            'decision_deadline',
+            'host_attending',
+            'host_user',
+            'contact_name',
+            'contact_email',
+            'contact_phone',
+            'arrival_instructions',
+            'meeting_point',
+            'curator_notes',
+            'cancellation_cutoff_hours',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'venue_name', 'created_at', 'updated_at']
+
+
+class AdminUserModerationSerializer(serializers.Serializer):
+    """Payload for suspending, blocking, removing, or reactivating a member."""
+
+    action = serializers.ChoiceField(choices=['suspend', 'block', 'remove', 'reactivate'])
+    reason = serializers.CharField(required=False, allow_blank=True, default='')
+
+
+class AdminIdentityReviewActionSerializer(serializers.Serializer):
+    """Payload for resolving pending DOB mismatch or name discrepancy reviews."""
+
+    decision = serializers.ChoiceField(choices=['approve', 'reject', 'clear_name_flag'])
+    corrected_dob = serializers.DateField(required=False, allow_null=True)
+    clear_name_flag = serializers.BooleanField(required=False, default=True)
+
+
+class AdminMingleSMSSerializer(serializers.Serializer):
+    """Payload for targeted SMS broadcast to mingle attendees."""
+
+    target_group = serializers.ChoiceField(choices=['confirmed', 'confirmed_and_held'], default='confirmed')
+    message = serializers.CharField(max_length=480)

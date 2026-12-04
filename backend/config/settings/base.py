@@ -7,6 +7,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'
@@ -58,6 +59,7 @@ LOCAL_APPS = [
     'apps.venues',
     'apps.mingles',
     'apps.bookings',
+    'apps.referrals',
     'apps.payments',
     'apps.interactions',
     'apps.notifications',
@@ -153,7 +155,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # ──────────────────────────────────────────────
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.users.authentication.ActiveAccountJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
@@ -169,10 +171,16 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_CLASSES': (
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
     ),
     'DEFAULT_THROTTLE_RATES': {
         'anon': '30/minute',
         'user': '120/minute',
+        'friend_search': '10/hour',
+        'sms_send': '5/hour',
+        'sms_verify': '10/hour',
+        'checkout_attempt': '10/hour',
+        'public_form': '5/hour',
     },
     'EXCEPTION_HANDLER': 'apps.core.exceptions.custom_exception_handler',
     'DEFAULT_RENDERER_CLASSES': (
@@ -207,6 +215,17 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
 CORS_ALLOW_CREDENTIALS = True
 
 # ──────────────────────────────────────────────
+# Cache & Redis
+# ──────────────────────────────────────────────
+REDIS_URL = os.environ.get('REDIS_URL', 'redis://redis:6379/0')
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': REDIS_URL,
+    }
+}
+
+# ──────────────────────────────────────────────
 # Celery Configuration
 # ──────────────────────────────────────────────
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/1')
@@ -214,12 +233,46 @@ CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', 'redis://redis:6
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
-CELERY_TIMEZONE = TIME_ZONE
+CELERY_TIMEZONE = 'Europe/London'
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 300  # 5 minutes hard limit
 CELERY_TASK_SOFT_TIME_LIMIT = 240  # 4 minutes soft limit
 CELERY_TASK_ALWAYS_EAGER = os.environ.get('CELERY_TASK_ALWAYS_EAGER', 'False').lower() in ('true', '1')
 CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_BEAT_SCHEDULE = {
+    'complete-ended-mingles': {
+        'task': 'apps.mingles.tasks.complete_ended_mingles',
+        'schedule': crontab(minute='*/15'),
+    },
+    'release-expired-split-seat-holds': {
+        'task': 'apps.bookings.tasks.release_expired_split_seat_holds',
+        'schedule': crontab(minute='*/5'),
+    },
+    'send-invite-expiry-reminders': {
+        'task': 'apps.bookings.tasks.send_invite_expiry_reminders',
+        'schedule': crontab(minute='*/30'),
+    },
+    'send-24h-practical-emails': {
+        'task': 'apps.notifications.tasks.send_24h_practical_emails',
+        'schedule': crontab(minute='*/15'),
+    },
+    'send-3h-twilio-sms-reminders': {
+        'task': 'apps.notifications.tasks.send_3h_twilio_sms_reminders',
+        'schedule': crontab(minute='*/10'),
+    },
+    'send-founder-decision-deadline-alerts': {
+        'task': 'apps.notifications.tasks.send_founder_decision_deadline_alerts',
+        'schedule': crontab(minute='*/30'),
+    },
+    'send-morning-after-feedback-emails': {
+        'task': 'apps.notifications.tasks.send_morning_after_feedback_emails',
+        'schedule': crontab(hour=9, minute=0),
+    },
+    'process-referral-expiries': {
+        'task': 'apps.referrals.tasks.process_referral_expiries',
+        'schedule': crontab(hour=8, minute=0),
+    },
+}
 
 # ──────────────────────────────────────────────
 # Stripe
@@ -228,6 +281,30 @@ STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', '')
 STRIPE_PUBLISHABLE_KEY = os.environ.get('STRIPE_PUBLISHABLE_KEY', '')
 STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
 STRIPE_TEST_WEBHOOK_SECRET = os.environ.get('STRIPE_TEST_WEBHOOK_SECRET', '')
+STRIPE_IDENTITY_FLOW_ID = os.environ.get('STRIPE_IDENTITY_FLOW_ID', 'vf_1UfGMTLbgQxDuUBx0fkvB2Qs')
+
+# ──────────────────────────────────────────────
+# Twilio Verify & Programmable SMS
+# ──────────────────────────────────────────────
+TWILIO_ACCOUNT_SID = os.environ.get('TWILIO_ACCOUNT_SID', '')
+TWILIO_AUTH_TOKEN = os.environ.get('TWILIO_AUTH_TOKEN', '')
+TWILIO_FROM_NUMBER = os.environ.get('TWILIO_FROM_NUMBER', '')
+TWILIO_VERIFY_SERVICE_SID = os.environ.get('TWILIO_VERIFY_SERVICE_SID', '')
+ALLOWED_SMS_COUNTRY_CODES = [
+    code.strip()
+    for code in os.environ.get('ALLOWED_SMS_COUNTRY_CODES', '+44').split(',')
+    if code.strip()
+]
+
+# ──────────────────────────────────────────────
+# Launch Feature Flags
+# ──────────────────────────────────────────────
+FEATURE_GENDER_COMPOSITION_GUARD = (
+    os.environ.get('FEATURE_GENDER_COMPOSITION_GUARD', 'False').lower() in ('true', '1', 'yes')
+)
+FEATURE_DEFAULT_BOOKING_SHARING_ON = (
+    os.environ.get('FEATURE_DEFAULT_BOOKING_SHARING_ON', 'False').lower() in ('true', '1', 'yes')
+)
 
 # ──────────────────────────────────────────────
 # Email

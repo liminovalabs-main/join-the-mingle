@@ -639,6 +639,12 @@ class SocialAuthService:
         code: Optional[str] = None,
         redirect_uri: Optional[str] = None,
         email: Optional[str] = None,
+        terms_accepted_at: Optional[Any] = None,
+        privacy_accepted_at: Optional[Any] = None,
+        terms_version: Optional[str] = None,
+        privacy_version: Optional[str] = None,
+        marketing_consent: bool = False,
+        referral_code: Optional[str] = None,
     ) -> Tuple[User, bool]:
         """Authenticate or register a user via OAuth2 token or authorization code.
 
@@ -681,6 +687,8 @@ class SocialAuthService:
 
             if social_account:
                 user = social_account.user
+                if getattr(user, 'account_status', 'active') != 'active':
+                    raise exceptions.PermissionDenied('This account is not active.')
                 social_account.extra_data = profile_data.extra_data
                 social_account.save(update_fields=['extra_data', 'updated_at'])
 
@@ -705,6 +713,8 @@ class SocialAuthService:
             # 2. Existing user with matching email -> link social account
             existing_user = User.objects.filter(email=resolved_email).first()
             if existing_user:
+                if getattr(existing_user, 'account_status', 'active') != 'active':
+                    raise exceptions.PermissionDenied('This account is not active.')
                 SocialAccount.objects.create(
                     user=existing_user,
                     provider=provider.provider_name,
@@ -745,7 +755,42 @@ class SocialAuthService:
             profile.display_name = display_name[:100]
             if profile_data.photo_url:
                 profile.photo = profile_data.photo_url
-            profile.save(update_fields=['display_name', 'photo'])
+            profile.share_bookings_default = getattr(settings, 'FEATURE_DEFAULT_BOOKING_SHARING_ON', False)
+            profile.marketing_consent = bool(marketing_consent)
+            if terms_accepted_at is not None:
+                profile.terms_accepted_at = terms_accepted_at
+            if privacy_accepted_at is not None:
+                profile.privacy_accepted_at = privacy_accepted_at
+            if terms_version:
+                profile.terms_version = terms_version
+            if privacy_version:
+                profile.privacy_version = privacy_version
+
+            update_fields = [
+                'display_name',
+                'photo',
+                'share_bookings_default',
+                'marketing_consent',
+                'terms_accepted_at',
+                'privacy_accepted_at',
+                'terms_version',
+                'privacy_version',
+            ]
+            if referral_code and referral_code.strip():
+                referrer = Profile.objects.filter(
+                    referral_code__iexact=referral_code.strip(),
+                    user__account_status='active',
+                ).first()
+                if referrer and referrer.id != profile.id:
+                    profile.referred_by = referrer
+                    update_fields.append('referred_by')
+
+            if not profile.referral_code:
+                import secrets
+                profile.referral_code = f'MING-{secrets.token_hex(4).upper()}'
+                update_fields.append('referral_code')
+
+            profile.save(update_fields=update_fields)
 
             SocialAccount.objects.create(
                 user=user,

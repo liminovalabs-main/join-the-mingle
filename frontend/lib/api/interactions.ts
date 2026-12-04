@@ -5,10 +5,17 @@
  * double-blind mutual matching attendee selections, and member connections.
  */
 import { apiClient } from "./client";
-import { PublicProfile } from "@/types";
+import {
+  FriendRequestItem,
+  FriendSearchCandidate,
+  FriendsListResponse,
+  PublicProfile,
+  SafetyReportPayload,
+} from "@/types";
 
 export interface MingleFeedbackPayload {
   overall_rating: number;
+  venue_rating?: number;
   comment?: string;
 }
 
@@ -23,6 +30,7 @@ export interface MingleFeedbackResponse {
   feedback: {
     id: string;
     overall_rating: number;
+    venue_rating?: number | null;
     comment: string;
     author_name: string;
     created_at: string;
@@ -130,6 +138,107 @@ export async function markConnectionCelebrated(
 ): Promise<{ success: boolean; is_celebrated: boolean }> {
   const response = await apiClient.post<{ success: boolean; is_celebrated: boolean }>(
     `/interactions/connections/${connectionId}/celebrate/`
+  );
+  return response.data;
+}
+
+/**
+ * Silently disconnect a connection without alerting the other member.
+ */
+export async function disconnectConnection(
+  connectionId: string
+): Promise<{ success: boolean; disconnected: boolean }> {
+  const response = await apiClient.post<{ success: boolean; disconnected: boolean }>(
+    `/interactions/connections/${connectionId}/disconnect/`
+  );
+  return response.data;
+}
+
+/**
+ * Toggle future booking sharing on an active connection.
+ */
+export async function updateConnectionSharing(
+  connectionId: string,
+  shareFutureBookings: boolean
+): Promise<{ success: boolean; share_future_bookings: boolean }> {
+  const response = await apiClient.patch<{ success: boolean; share_future_bookings: boolean }>(
+    `/interactions/connections/${connectionId}/sharing/`,
+    { share_future_bookings: shareFutureBookings }
+  );
+  return response.data;
+}
+
+/**
+ * List accepted friends and incoming friend requests.
+ */
+export async function getFriends(): Promise<FriendsListResponse> {
+  const response = await apiClient.get<FriendsListResponse>("/interactions/friends/");
+  return response.data;
+}
+
+/**
+ * Search active members by display name or exact email (rate-limited).
+ */
+export async function searchFriends(
+  query: string
+): Promise<{ success: boolean; results: FriendSearchCandidate[] }> {
+  const response = await apiClient.get<{ success: boolean; results: FriendSearchCandidate[] }>(
+    `/interactions/friends/search/?q=${encodeURIComponent(query)}`
+  );
+  return response.data;
+}
+
+/**
+ * Send a friend request to another member by profile ID or exact email.
+ */
+export async function sendFriendRequest(
+  target: string | { to_profile_id?: string; target_email?: string }
+): Promise<{
+  success: boolean;
+  status?: string;
+  matched_member?: boolean;
+  message?: string;
+  friend_request?: FriendRequestItem;
+}> {
+  const body =
+    typeof target === "string"
+      ? target.includes("@")
+        ? { target_email: target }
+        : { to_profile_id: target }
+      : target;
+  const response = await apiClient.post<{
+    success: boolean;
+    status?: string;
+    matched_member?: boolean;
+    message?: string;
+    friend_request?: FriendRequestItem;
+  }>("/interactions/friends/request/", body);
+  return response.data;
+}
+
+/**
+ * Accept or decline a pending incoming friend request.
+ */
+export async function respondFriendRequest(
+  requestId: string,
+  action: "accept" | "decline"
+): Promise<{ success: boolean; friend_request: FriendRequestItem }> {
+  const response = await apiClient.post<{ success: boolean; friend_request: FriendRequestItem }>(
+    `/interactions/friends/requests/${requestId}/respond/`,
+    { action }
+  );
+  return response.data;
+}
+
+/**
+ * Submit a safety report (optionally silently disconnecting).
+ */
+export async function submitSafetyReport(
+  payload: SafetyReportPayload
+): Promise<{ success: boolean; report: Record<string, unknown> }> {
+  const response = await apiClient.post<{ success: boolean; report: Record<string, unknown> }>(
+    "/interactions/report/",
+    payload
   );
   return response.data;
 }

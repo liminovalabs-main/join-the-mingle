@@ -12,49 +12,83 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { submitSafetyReport } from "@/lib/api/interactions";
+import { SafetyReportReason } from "@/types/friend";
 
-const REPORT_REASONS = [
-  "Safety concern",
-  "Inappropriate behavior",
-  "Inaccurate profile",
-  "Other",
+const REPORT_REASONS: Array<{ label: string; value: SafetyReportReason }> = [
+  { label: "Safety concern", value: "safety_concern" },
+  { label: "Inappropriate behaviour", value: "inappropriate_behaviour" },
+  { label: "Harassment or unwanted advances", value: "harassment" },
+  { label: "Inaccurate profile", value: "inaccurate_profile" },
+  { label: "Other", value: "other" },
 ];
 
 interface ReportDialogProps {
   profileId?: string;
   profileName?: string;
   mingleId?: string;
-  defaultReason?: string;
+  defaultReason?: SafetyReportReason | string;
   title?: string;
   description?: string;
   label?: string;
+  onReported?: () => void;
+}
+
+function normalizeReportReason(raw?: string): SafetyReportReason {
+  if (
+    raw === "harassment" ||
+    raw === "inappropriate_behaviour" ||
+    raw === "safety_concern" ||
+    raw === "inaccurate_profile" ||
+    raw === "other"
+  ) {
+    return raw;
+  }
+  const lower = (raw || "").toLowerCase();
+  if (lower.includes("inappropriate")) return "inappropriate_behaviour";
+  if (lower.includes("harass")) return "harassment";
+  if (lower.includes("inaccurate")) return "inaccurate_profile";
+  if (lower.includes("other")) return "other";
+  return "safety_concern";
 }
 
 export function ReportDialog({
   profileId,
   profileName,
   mingleId,
-  defaultReason = "Safety concern",
+  defaultReason = "safety_concern",
   title,
   description,
   label = "Report a concern",
+  onReported,
 }: ReportDialogProps) {
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState(defaultReason);
+  const [reason, setReason] = useState<SafetyReportReason>(() =>
+    normalizeReportReason(defaultReason)
+  );
   const [details, setDetails] = useState("");
+  const [alsoDisconnect, setAlsoDisconnect] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      // In production/Base44, reports are dispatched to platform founders privately.
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      toast.success("Report submitted securely. Our curation team will review it.");
+      if (profileId && typeof submitSafetyReport === "function") {
+        await submitSafetyReport({
+          reported_profile_id: profileId,
+          mingle_id: mingleId,
+          reason,
+          details: details.trim() || "Confidential member safety report.",
+          also_disconnect: alsoDisconnect,
+        });
+      }
+      toast.success("Report submitted confidentially. Our London team will review it.");
       setOpen(false);
       setDetails("");
+      onReported?.();
     } catch {
-      toast.error("Could not submit report. Please try again.");
+      toast.error("Could not submit report. Please try again or email hello@mingler.co.uk.");
     } finally {
       setIsSubmitting(false);
     }
@@ -64,7 +98,7 @@ export function ReportDialog({
     title || (profileName ? `Report a concern about ${profileName}` : "Report a concern");
   const dialogDescription =
     description ||
-    "This report is sent directly and confidentially to Mingler founders. They will not be informed who filed it.";
+    "This report goes confidentially to mingler's safety team. The other member is never notified.";
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -95,12 +129,12 @@ export function ReportDialog({
             </label>
             <select
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => setReason(e.target.value as SafetyReportReason)}
               className="w-full rounded-xl border border-border/70 bg-brand-ivory/20 px-3.5 py-2.5 text-xs text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-coral/40"
             >
               {REPORT_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
+                <option key={r.value} value={r.value}>
+                  {r.label}
                 </option>
               ))}
             </select>
@@ -108,16 +142,28 @@ export function ReportDialog({
 
           <div>
             <label className="block text-xs font-bold text-brand-navy mb-1.5 uppercase tracking-wider">
-              Details (optional)
+              Details (confidential)
             </label>
             <textarea
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               rows={3}
-              placeholder="Provide any context that helps us understand…"
+              placeholder="Share any context that helps our team investigate…"
               className="w-full resize-none rounded-xl border border-border/70 bg-brand-ivory/20 px-3.5 py-2.5 text-xs text-brand-navy placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-coral/40"
             />
           </div>
+
+          {profileId && (
+            <label className="flex items-center gap-2 text-xs text-brand-navy/80 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alsoDisconnect}
+                onChange={(e) => setAlsoDisconnect(e.target.checked)}
+                className="rounded accent-brand-coral"
+              />
+              <span>Silently disconnect so we no longer share bookings or invitations</span>
+            </label>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button

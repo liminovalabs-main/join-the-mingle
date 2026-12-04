@@ -6,10 +6,38 @@ on:
   pull_request:
     branches: [ main ]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-backend:
-    name: Backend Pytest Suite
+    name: Backend Pytest (PostgreSQL 16 + Redis 7.2)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mingler_db
+          POSTGRES_USER: mingler_user
+          POSTGRES_PASSWORD: mingler_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -25,26 +53,46 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements/local.txt
 
-      - name: Run Pytest
+      - name: Check for Missing Migrations
         env:
-          USE_SQLITE: "1"
           DJANGO_SECRET_KEY: "ci-secret-key-for-automated-testing-only"
           DJANGO_SETTINGS_MODULE: "config.settings.local"
+          POSTGRES_HOST: "127.0.0.1"
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: "mingler_db"
+          POSTGRES_USER: "mingler_user"
+          POSTGRES_PASSWORD: "mingler_pass"
+          REDIS_URL: "redis://127.0.0.1:6379/0"
         run: |
           cd backend
-          pytest tests/ -v
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run Full Pytest Suite
+        env:
+          DJANGO_SECRET_KEY: "ci-secret-key-for-automated-testing-only"
+          DJANGO_SETTINGS_MODULE: "config.settings.local"
+          POSTGRES_HOST: "127.0.0.1"
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: "mingler_db"
+          POSTGRES_USER: "mingler_user"
+          POSTGRES_PASSWORD: "mingler_pass"
+          REDIS_URL: "redis://127.0.0.1:6379/0"
+          CELERY_BROKER_URL: "redis://127.0.0.1:6379/1"
+        run: |
+          cd backend
+          pytest tests/ -q
 
   test-frontend:
-    name: Frontend Vitest & Build
+    name: Frontend Typecheck, Vitest & Next.js Build (Node 22)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
@@ -52,6 +100,11 @@ jobs:
         run: |
           cd frontend
           npm ci --legacy-peer-deps
+
+      - name: TypeScript Strict Check
+        run: |
+          cd frontend
+          npx tsc --noEmit
 
       - name: Run Vitest Suite
         run: |
@@ -65,3 +118,15 @@ jobs:
         run: |
           cd frontend
           npm run build
+
+  validate-infra:
+    name: Validate Docker Compose Manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Validate compose.yaml
+        run: |
+          cp .env.production.example .env.production
+          docker compose --env-file .env.production -f compose.yaml config --quiet

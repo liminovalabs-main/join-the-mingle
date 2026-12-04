@@ -23,7 +23,7 @@ export function WhoWeAre() {
           We&rsquo;re Meriam and KJ, and friendship has always been a big part of our lives. We&rsquo;re lucky to have a close circle of friends, many of whom we&rsquo;ve known since we were young. We know how much those connections matter.
         </p>
         <p>
-          But even with a good social circle, it&rsquo;s easy to fall into the same routine: the same plans, the same places, the same faces. We wanted to try different things and meet new people along the way. And we kept hearing the same thing from friends&mdash;including single friends who were finding it hard to meet people beyond a screen.
+          But even with a wonderful circle of friends, there are always new things to try and new people to enjoy them with. Through different stages of life, it&rsquo;s easy to fall into the same routine: the same plans, the same places, the same faces. We created mingler to make those connections happen naturally, in a community built on trust and shared experiences.
         </p>
         <p className="font-semibold text-brand-navy">
           That&rsquo;s where mingler began.

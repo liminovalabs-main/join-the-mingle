@@ -16,6 +16,16 @@ class Payment(BaseModel):
     CURRENCY_CHOICES = (
         ('GBP', 'British Pounds'),
     )
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('authorized', 'Authorized'),
+        ('succeeded', 'Succeeded'),
+        ('partially_refunded', 'Partially Refunded'),
+        ('voided', 'Voided'),
+        ('cancelled', 'Cancelled'),
+        ('failed', 'Failed'),
+        ('refunded', 'Refunded'),
+    )
 
     booking = models.OneToOneField(
         'bookings.Booking',
@@ -34,14 +44,27 @@ class Payment(BaseModel):
         max_digits=8,
         decimal_places=2,
     )
+    amount_captured = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        help_text='Immutable captured gross amount in GBP (£) used for Stripe fee P&L.',
+    )
     currency = models.CharField(
         max_length=3,
         choices=CURRENCY_CHOICES,
         default='GBP',
     )
     payment_status = models.CharField(
-        max_length=20,
+        max_length=24,
+        choices=STATUS_CHOICES,
         default='succeeded',
+    )
+    vat_registered_snapshot = models.BooleanField(default=False)
+    vat_rate_snapshot = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('0.00'),
     )
     refund_id = models.CharField(
         max_length=255,
@@ -60,6 +83,9 @@ class Payment(BaseModel):
         db_table = 'payments'
         verbose_name = 'Payment'
         verbose_name_plural = 'Payments'
+        indexes = [
+            models.Index(fields=['payment_status', 'created_at']),
+        ]
 
     def __str__(self) -> str:
         return f'Payment £{self.amount_paid} for Booking {self.booking_id}'

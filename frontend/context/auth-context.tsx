@@ -43,7 +43,13 @@ interface AuthContextType {
     email: string,
     password: string,
     passwordConfirm: string,
-    displayName?: string
+    displayName?: string,
+    options?: {
+      terms_accepted_at?: string;
+      privacy_accepted_at?: string;
+      marketing_consent?: boolean;
+      referral_code?: string;
+    }
   ) => Promise<boolean>;
   verifyEmail: (email: string, code: string) => Promise<boolean>;
   resendVerification: (email: string) => Promise<boolean>;
@@ -83,6 +89,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const refresh = localStorage.getItem("mingler_refresh_token");
       if (access && refresh) {
         setTokens({ access, refresh });
+      }
+      if (typeof window !== "undefined") {
+        const refParam = new URLSearchParams(window.location.search).get("ref");
+        if (refParam && refParam.trim()) {
+          sessionStorage.setItem("mingler_referral_code", refParam.trim().toUpperCase());
+        }
       }
     } catch (e) {
       console.warn("Failed to read auth from localStorage", e);
@@ -250,8 +262,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (res.data.tokens && res.data.user) {
         saveSession(res.data.tokens, res.data.user, res.data.profile);
-        toast.success("Welcome back to mingler!");
+        toast.success(
+          res.data.user.role === "admin"
+            ? "Welcome to Mingler Admin Console!"
+            : "Welcome back to mingler!"
+        );
         closeModal();
+        if (
+          res.data.user.role === "admin" &&
+          typeof window !== "undefined" &&
+          (!window.location.pathname.startsWith("/admin") ||
+            window.location.pathname === "/admin/login")
+        ) {
+          window.location.assign("/admin");
+        }
         return true;
       }
       return false;
@@ -265,7 +289,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     password: string,
     passwordConfirm: string,
-    displayName?: string
+    displayName?: string,
+    options?: {
+      terms_accepted_at?: string;
+      privacy_accepted_at?: string;
+      marketing_consent?: boolean;
+      referral_code?: string;
+    }
   ): Promise<boolean> => {
     try {
       const res = await apiClient.post<AuthApiResponse>("/auth/register/", {
@@ -273,6 +303,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
         password_confirm: passwordConfirm,
         display_name: displayName,
+        ...(options || {}),
       });
 
       toast.success(

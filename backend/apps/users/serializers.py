@@ -60,6 +60,8 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
+        if not getattr(instance, 'share_relationship_status', False):
+            ret['relationship_status'] = None
         if instance.photo:
             raw_photo = str(instance.photo)
             if raw_photo.startswith('http://') or raw_photo.startswith('https://'):
@@ -73,6 +75,7 @@ class PrivateProfileSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source='user.email', read_only=True)
     role = serializers.CharField(source='user.role', read_only=True)
     is_email_verified = serializers.BooleanField(source='user.is_email_verified', read_only=True)
+    account_status = serializers.CharField(source='user.account_status', read_only=True)
 
     class Meta:
         model = Profile
@@ -80,13 +83,28 @@ class PrivateProfileSerializer(serializers.ModelSerializer):
             'id',
             'email',
             'role',
+            'account_status',
             'is_email_verified',
             'display_name',
+            'legal_first_name',
+            'legal_last_name',
             'photo',
             'gender',
             'relationship_status',
+            'share_relationship_status',
             'date_of_birth',
             'is_age_verified',
+            'identity_status',
+            'dob_mismatch_count',
+            'name_discrepancy_flagged',
+            'name_discrepancy_note',
+            'mobile_number',
+            'mobile_verified_at',
+            'referral_code',
+            'terms_accepted_at',
+            'privacy_accepted_at',
+            'share_bookings_default',
+            'marketing_consent',
             'bio',
             'interests',
             'instagram_handle',
@@ -96,7 +114,63 @@ class PrivateProfileSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'email', 'role', 'is_email_verified', 'is_age_verified', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id',
+            'email',
+            'role',
+            'account_status',
+            'is_email_verified',
+            'is_age_verified',
+            'identity_status',
+            'dob_mismatch_count',
+            'name_discrepancy_flagged',
+            'name_discrepancy_note',
+            'mobile_verified_at',
+            'referral_code',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate_date_of_birth(self, value):
+        """Validate 18+ age and lock DOB once verified, underage-blocked, or pending admin review."""
+        instance = getattr(self, 'instance', None)
+        if instance and value != instance.date_of_birth:
+            if instance.identity_status in ('verified', 'failed_underage', 'pending_admin_review'):
+                raise serializers.ValidationError(
+                    'Date of birth is locked and cannot be modified after identity verification.'
+                )
+        if value:
+            from datetime import date
+            today = date.today()
+            age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
+            if age < 18:
+                raise serializers.ValidationError("You must be at least 18 years old to join Mingler.")
+        return value
+
+    def update(self, instance, validated_data):
+        old_dob = instance.date_of_birth
+        old_mobile = instance.mobile_number
+
+        new_mobile = validated_data.get('mobile_number', old_mobile)
+        if 'mobile_number' in validated_data and new_mobile != old_mobile:
+            instance.mobile_verified_at = None
+
+        profile = super().update(instance, validated_data)
+
+        if 'mobile_number' in validated_data and new_mobile != old_mobile:
+            profile.mobile_verified_at = None
+            profile.save(update_fields=['mobile_verified_at', 'updated_at'])
+
+        if (
+            'date_of_birth' in validated_data
+            and profile.date_of_birth != old_dob
+            and profile.identity_status == 'dob_mismatch_retry'
+            and profile.stripe_identity_session_id
+        ):
+            from apps.users.verification_services import StripeIdentityService
+            profile = StripeIdentityService.recheck_existing_identity_session(profile)
+
+        return profile
 
     def to_internal_value(self, data: Any) -> Dict[str, Any]:
         """Normalize multipart form data inputs and string photo representations."""
@@ -120,21 +194,13 @@ class PrivateProfileSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
+        if not getattr(instance, 'share_relationship_status', False):
+            ret['relationship_status'] = None
         if instance.photo:
             raw_photo = str(instance.photo)
             if raw_photo.startswith('http://') or raw_photo.startswith('https://'):
                 ret['photo'] = raw_photo
         return ret
-
-    def validate_date_of_birth(self, value):
-        """Validate that member is at least 18 years old."""
-        if value:
-            from datetime import date
-            today = date.today()
-            age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
-            if age < 18:
-                raise serializers.ValidationError("You must be at least 18 years old to join Mingler.")
-        return value
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -153,10 +219,29 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         style={'input_type': 'password'},
     )
     display_name = serializers.CharField(max_length=100, required=False)
+    terms_accepted_at = serializers.DateTimeField(required=False, allow_null=True, write_only=True)
+    privacy_accepted_at = serializers.DateTimeField(required=False, allow_null=True, write_only=True)
+    terms_version = serializers.CharField(max_length=24, required=False, default='placeholder-v0', write_only=True)
+    privacy_version = serializers.CharField(max_length=24, required=False, default='placeholder-v0', write_only=True)
+    marketing_consent = serializers.BooleanField(required=False, default=False, write_only=True)
+    referral_code = serializers.CharField(max_length=24, required=False, allow_blank=True, default='', write_only=True)
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'password', 'password_confirm', 'display_name', 'role']
+        fields = [
+            'id',
+            'email',
+            'password',
+            'password_confirm',
+            'display_name',
+            'role',
+            'terms_accepted_at',
+            'privacy_accepted_at',
+            'terms_version',
+            'privacy_version',
+            'marketing_consent',
+            'referral_code',
+        ]
         extra_kwargs = {
             'role': {'default': 'member'},
         }
@@ -179,6 +264,12 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
         validated_data.pop('password_confirm')
         display_name = validated_data.pop('display_name', None)
+        terms_accepted_at = validated_data.pop('terms_accepted_at', None)
+        privacy_accepted_at = validated_data.pop('privacy_accepted_at', None)
+        terms_version = validated_data.pop('terms_version', 'placeholder-v0')
+        privacy_version = validated_data.pop('privacy_version', 'placeholder-v0')
+        marketing_consent = validated_data.pop('marketing_consent', False)
+        referral_code_input = validated_data.pop('referral_code', '')
         email = validated_data['email']
 
         existing_user = User.objects.filter(email=email).first()
@@ -195,9 +286,36 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
                 role=validated_data.get('role', 'member'),
             )
 
-        if display_name and hasattr(user, 'profile'):
-            user.profile.display_name = display_name
-            user.profile.save(update_fields=['display_name'])
+        if hasattr(user, 'profile'):
+            import secrets
+            from django.conf import settings as django_settings
+            profile = user.profile
+            update_fields = ['share_bookings_default', 'marketing_consent', 'terms_version', 'privacy_version']
+            if display_name:
+                profile.display_name = display_name
+                update_fields.append('display_name')
+            profile.share_bookings_default = getattr(django_settings, 'FEATURE_DEFAULT_BOOKING_SHARING_ON', False)
+            profile.marketing_consent = bool(marketing_consent)
+            profile.terms_version = terms_version or 'placeholder-v0'
+            profile.privacy_version = privacy_version or 'placeholder-v0'
+            if terms_accepted_at is not None:
+                profile.terms_accepted_at = terms_accepted_at
+                update_fields.append('terms_accepted_at')
+            if privacy_accepted_at is not None:
+                profile.privacy_accepted_at = privacy_accepted_at
+                update_fields.append('privacy_accepted_at')
+            if not profile.referral_code:
+                profile.referral_code = f'MING-{secrets.token_hex(4).upper()}'
+                update_fields.append('referral_code')
+            if referral_code_input and referral_code_input.strip():
+                referrer = Profile.objects.filter(
+                    referral_code__iexact=referral_code_input.strip(),
+                    user__account_status='active',
+                ).first()
+                if referrer and referrer.id != profile.id:
+                    profile.referred_by = referrer
+                    update_fields.append('referred_by')
+            profile.save(update_fields=update_fields)
 
         # Generate 6-digit OTP and send transactional verification email
         code = EmailVerificationCode.generate_code_for_user(user)
@@ -461,6 +579,12 @@ class SocialLoginSerializer(serializers.Serializer):
     code = serializers.CharField(required=False, allow_blank=True, default='')
     redirect_uri = serializers.CharField(required=False, allow_blank=True, default='')
     email = serializers.EmailField(required=False, allow_blank=True, default='')
+    terms_accepted_at = serializers.DateTimeField(required=False, allow_null=True)
+    privacy_accepted_at = serializers.DateTimeField(required=False, allow_null=True)
+    terms_version = serializers.CharField(max_length=24, required=False, default='placeholder-v0')
+    privacy_version = serializers.CharField(max_length=24, required=False, default='placeholder-v0')
+    marketing_consent = serializers.BooleanField(required=False, default=False)
+    referral_code = serializers.CharField(max_length=24, required=False, allow_blank=True, default='')
 
     def validate(self, attrs: Dict[str, Any]) -> Dict[str, Any]:
         token = attrs.get('token', '').strip()

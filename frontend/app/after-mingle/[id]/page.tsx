@@ -101,6 +101,7 @@ function AfterMingleContent() {
       // 1. Submit Mingle Experience Feedback
       await submitMingleFeedback(mingleId, {
         overall_rating: experienceRating,
+        venue_rating: venueRating,
         comment: experienceComment,
       }).catch((err) => {
         // If already submitted, proceed

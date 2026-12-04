@@ -1,0 +1,500 @@
+"use client";
+
+import * as React from "react";
+import { Loader2, Save, X } from "lucide-react";
+import { toast } from "sonner";
+import { AdminMingleOperatorItem, AdminVenueItem } from "@/types/admin";
+import { createAdminMingle, updateAdminMingle } from "@/lib/api/admin";
+import { extractErrorMessage } from "@/lib/api/client";
+import { Button } from "@/components/ui/button";
+
+interface MingleEditorDrawerProps {
+  open: boolean;
+  mingle: AdminMingleOperatorItem | null;
+  venues: AdminVenueItem[];
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+const EXPERIENCE_TYPES = [
+  { value: "dinner", label: "Dinner Party" },
+  { value: "cocktails", label: "Cocktail Evening" },
+  { value: "wine_tasting", label: "Wine Tasting" },
+  { value: "art", label: "Creative & Art" },
+  { value: "cooking", label: "Culinary & Cooking" },
+  { value: "fitness", label: "Fitness & Outdoors" },
+];
+
+const STATUS_OPTIONS = [
+  "draft",
+  "submitted",
+  "approved",
+  "published",
+  "completed",
+  "cancelled",
+];
+
+export function MingleEditorDrawer({
+  open,
+  mingle,
+  venues,
+  onClose,
+  onSaved,
+}: MingleEditorDrawerProps) {
+  const isEdit = Boolean(mingle);
+  const [saving, setSaving] = React.useState(false);
+
+  const [form, setForm] = React.useState({
+    title: "",
+    venue: "",
+    experience_type: "dinner",
+    event_date: "",
+    start_time: "19:00",
+    duration_minutes: 120,
+    ticket_price: "35.00",
+    capacity: 12,
+    min_attendance: 6,
+    decision_deadline: "",
+    cancellation_cutoff_hours: 48,
+    age_min: 25,
+    age_max: 45,
+    status: "published",
+    is_curated: false,
+    booking_fee_enabled: true,
+    referral_earn_enabled: true,
+    referral_redeem_enabled: true,
+    host_attending: false,
+    contact_name: "",
+    contact_email: "",
+    contact_phone: "",
+    meeting_point: "",
+    arrival_instructions: "",
+    description: "",
+  });
+
+  React.useEffect(() => {
+    if (!open) return;
+    if (mingle) {
+      setForm({
+        title: mingle.title || "",
+        venue: mingle.venue || "",
+        experience_type: mingle.experience_type || "dinner",
+        event_date: mingle.event_date || "",
+        start_time: (mingle.start_time || "19:00").slice(0, 5),
+        duration_minutes: mingle.duration_minutes ?? 120,
+        ticket_price: String(mingle.ticket_price ?? "35.00"),
+        capacity: mingle.capacity ?? 12,
+        min_attendance: mingle.min_attendance ?? 6,
+        decision_deadline: mingle.decision_deadline ? mingle.decision_deadline.slice(0, 16) : "",
+        cancellation_cutoff_hours: mingle.cancellation_cutoff_hours ?? 48,
+        age_min: mingle.age_min ?? 25,
+        age_max: mingle.age_max ?? 45,
+        status: mingle.status || "published",
+        is_curated: Boolean(mingle.is_curated),
+        booking_fee_enabled: mingle.booking_fee_enabled ?? true,
+        referral_earn_enabled: mingle.referral_earn_enabled ?? true,
+        referral_redeem_enabled: mingle.referral_redeem_enabled ?? true,
+        host_attending: Boolean(mingle.host_attending),
+        contact_name: mingle.contact_name || "",
+        contact_email: mingle.contact_email || "",
+        contact_phone: mingle.contact_phone || "",
+        meeting_point: mingle.meeting_point || "",
+        arrival_instructions: mingle.arrival_instructions || "",
+        description: mingle.description || "",
+      });
+    } else {
+      const nextWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+      setForm({
+        title: "",
+        venue: venues[0]?.id || "",
+        experience_type: "dinner",
+        event_date: nextWeek,
+        start_time: "19:00",
+        duration_minutes: 120,
+        ticket_price: "35.00",
+        capacity: 12,
+        min_attendance: 6,
+        decision_deadline: "",
+        cancellation_cutoff_hours: 48,
+        age_min: 25,
+        age_max: 45,
+        status: "published",
+        is_curated: false,
+        booking_fee_enabled: true,
+        referral_earn_enabled: true,
+        referral_redeem_enabled: true,
+        host_attending: false,
+        contact_name: "",
+        contact_email: "",
+        contact_phone: "",
+        meeting_point: "",
+        arrival_instructions: "",
+        description: "",
+      });
+    }
+  }, [open, mingle, venues]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.venue) {
+      toast.error("Please provide a title and select a partner venue.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        ...form,
+        start_time: form.start_time.length === 5 ? `${form.start_time}:00` : form.start_time,
+        duration_minutes: Number(form.duration_minutes),
+        capacity: Number(form.capacity),
+        min_attendance: Number(form.min_attendance),
+        cancellation_cutoff_hours: Number(form.cancellation_cutoff_hours),
+        age_min: Number(form.age_min),
+        age_max: Number(form.age_max),
+        decision_deadline: form.decision_deadline ? new Date(form.decision_deadline).toISOString() : null,
+      };
+      if (isEdit && mingle) {
+        await updateAdminMingle(mingle.id, payload as Partial<AdminMingleOperatorItem>);
+        toast.success(`Updated "${form.title}"`);
+      } else {
+        await createAdminMingle(payload);
+        toast.success(`Created experience "${form.title}"`);
+      }
+      onSaved();
+      onClose();
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-brand-navy/45 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEdit ? "Edit Experience" : "Create Experience"}
+    >
+      <div className="w-full max-w-2xl bg-[#FBF8F3] h-full flex flex-col shadow-2xl border-l border-brand-navy/15 text-left">
+        <div className="bg-brand-navy text-brand-ivory px-6 py-4 flex items-center justify-between shrink-0">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-coral">
+              Operator Editor &bull; Brief §16
+            </p>
+            <h2 className="font-heading text-lg font-extrabold">
+              {isEdit ? `Edit: ${mingle?.title}` : "Create New Experience"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close drawer"
+            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+          {/* Core Details */}
+          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+              Core Schedule &amp; Venue
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <label className="sm:col-span-2 block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Experience Title *</span>
+                <input
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Partner Venue *</span>
+                <select
+                  required
+                  value={form.venue}
+                  onChange={(e) => setForm({ ...form, venue: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                >
+                  <option value="">Select venue…</option>
+                  {venues.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} ({v.area})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Category</span>
+                <select
+                  value={form.experience_type}
+                  onChange={(e) => setForm({ ...form, experience_type: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                >
+                  {EXPERIENCE_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Event Date *</span>
+                <input
+                  type="date"
+                  required
+                  value={form.event_date}
+                  onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-brand-navy">Start Time</span>
+                  <input
+                    type="time"
+                    required
+                    value={form.start_time}
+                    onChange={(e) => setForm({ ...form, start_time: e.target.value })}
+                    className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-brand-navy">Duration (m)</span>
+                  <input
+                    type="number"
+                    min={30}
+                    max={480}
+                    value={form.duration_minutes}
+                    onChange={(e) =>
+                      setForm({ ...form, duration_minutes: Number(e.target.value) })
+                    }
+                    className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Status</span>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40 uppercase font-semibold"
+                >
+                  {STATUS_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Ticket Price (£)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  value={form.ticket_price}
+                  onChange={(e) => setForm({ ...form, ticket_price: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Capacity, Thresholds & Commercial Toggles */}
+          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+              Capacity, Viability &amp; Commercial Rules
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Capacity</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={200}
+                  value={form.capacity}
+                  onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Min Attendance</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={form.min_attendance}
+                  onChange={(e) => setForm({ ...form, min_attendance: Number(e.target.value) })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Age Min</span>
+                <input
+                  type="number"
+                  min={18}
+                  max={99}
+                  value={form.age_min}
+                  onChange={(e) => setForm({ ...form, age_min: Number(e.target.value) })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Age Max</span>
+                <input
+                  type="number"
+                  min={18}
+                  max={99}
+                  value={form.age_max}
+                  onChange={(e) => setForm({ ...form, age_max: Number(e.target.value) })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Venue Commitment Deadline
+                </span>
+                <input
+                  type="datetime-local"
+                  value={form.decision_deadline}
+                  onChange={(e) => setForm({ ...form, decision_deadline: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Cancellation Cutoff (hrs)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={336}
+                  value={form.cancellation_cutoff_hours}
+                  onChange={(e) =>
+                    setForm({ ...form, cancellation_cutoff_hours: Number(e.target.value) })
+                  }
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+              {(
+                [
+                  ["is_curated", "Curated Mingle (20% Platform Margin)"],
+                  ["booking_fee_enabled", "Charge £1.50 Booking Fee"],
+                  ["referral_earn_enabled", "Referral Rewards Earnable"],
+                  ["referral_redeem_enabled", "Referral Discounts Redeemable"],
+                  ["host_attending", "Mingler Host Attending"],
+                ] as const
+              ).map(([field, label]) => (
+                <label
+                  key={field}
+                  className="flex items-center gap-2 rounded-xl border border-brand-navy/10 px-3 py-2 cursor-pointer hover:bg-[#FBF8F3]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form[field])}
+                    onChange={(e) => setForm({ ...form, [field]: e.target.checked })}
+                    className="rounded accent-brand-coral"
+                  />
+                  <span className="font-semibold text-brand-navy">{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Arrival, Host & Description */}
+          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-3.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+              Arrival Instructions &amp; Contact
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                placeholder="On-site contact name"
+                value={form.contact_name}
+                onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
+                className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+              />
+              <input
+                placeholder="Contact email"
+                value={form.contact_email}
+                onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
+                className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+              />
+              <input
+                placeholder="Contact phone"
+                value={form.contact_phone}
+                onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
+                className="h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+              />
+            </div>
+            <input
+              placeholder="Meeting point (e.g. Private Dining Room, Lower Ground)"
+              value={form.meeting_point}
+              onChange={(e) => setForm({ ...form, meeting_point: e.target.value })}
+              className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+            />
+            <textarea
+              rows={2}
+              placeholder="Arrival instructions for confirmed guests…"
+              value={form.arrival_instructions}
+              onChange={(e) => setForm({ ...form, arrival_instructions: e.target.value })}
+              className="w-full rounded-xl border border-border p-3 text-xs bg-[#FBF8F3]/40"
+            />
+            <textarea
+              rows={3}
+              placeholder="Public experience description…"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="w-full rounded-xl border border-border p-3 text-xs bg-[#FBF8F3]/40"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-xl text-xs">
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold px-5"
+            >
+              {saving ? (
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5 mr-1.5" />
+              )}
+              {isEdit ? "Save Changes" : "Create Experience"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

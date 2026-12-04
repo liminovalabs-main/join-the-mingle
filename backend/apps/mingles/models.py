@@ -3,10 +3,17 @@
 A Mingle is a curated social experience hosted at a venue.
 Mingles go through an approval lifecycle before being published.
 """
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 
 from apps.core.models import BaseModel
+
+LONDON_TZ = ZoneInfo('Europe/London')
 
 
 class Mingle(BaseModel):
@@ -93,6 +100,56 @@ class Mingle(BaseModel):
         blank=True,
         help_text='Internal notes from admin during approval review.',
     )
+    is_curated = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Admin-only flag marking a mingler Curates exclusive experience.',
+    )
+    booking_fee_enabled = models.BooleanField(
+        default=True,
+        help_text='When False (e.g. mingler Curates), per-place £2.00 booking fee is waived.',
+    )
+    referral_earn_enabled = models.BooleanField(
+        default=True,
+        help_text='Whether qualifying new friends attending this mingle mint referral rewards.',
+    )
+    referral_redeem_enabled = models.BooleanField(
+        default=True,
+        help_text='Whether members can auto-redeem referral rewards on this mingle.',
+    )
+    gender_target = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='Optional target seat counts per gender, e.g. {"Male": 5, "Female": 5}.',
+    )
+    gender_tolerance = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text='Optional +/- seat count tolerance around gender_target.',
+    )
+    min_attendance = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Minimum confirmed places before decision_deadline at-risk alert.',
+    )
+    decision_deadline = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Founder go/no-go decision deadline prior to venue commitment.',
+    )
+    host_attending = models.BooleanField(default=True)
+    host_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='hosted_mingles',
+    )
+    contact_name = models.CharField(max_length=100, blank=True)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=20, blank=True)
+    arrival_instructions = models.TextField(blank=True)
+    meeting_point = models.CharField(max_length=255, blank=True)
 
     class Meta:
         db_table = 'mingles'
@@ -100,5 +157,51 @@ class Mingle(BaseModel):
         verbose_name_plural = 'Mingles'
         ordering = ['event_date', 'start_time']
 
+    @property
+    def event_start_dt(self) -> datetime:
+        """Timezone-aware start datetime in Europe/London."""
+        return datetime.combine(self.event_date, self.start_time, tzinfo=LONDON_TZ)
+
+    def clean(self) -> None:
+        super().clean()
+        if self.status in ('approved', 'published'):
+            if self.host_attending:
+                has_fallback_contact = bool(self.contact_email and self.contact_phone)
+                if not self.host_user and not has_fallback_contact:
+                    raise ValidationError(
+                        'An assigned host user or fallback contact email and phone are required before publishing.'
+                    )
+            else:
+                if not (self.contact_name and self.contact_email and self.contact_phone):
+                    raise ValidationError(
+                        'Contact name, email, and phone are mandatory before publishing when no host attends.'
+                    )
+
     def __str__(self) -> str:
         return f'{self.title} — {self.event_date}'
+
+
+class MingleWaitlist(BaseModel):
+    """First-come-first-served waitlist entry for sold-out mingles."""
+
+    mingle = models.ForeignKey(
+        Mingle,
+        on_delete=models.CASCADE,
+        related_name='waitlist_entries',
+    )
+    profile = models.ForeignKey(
+        'users.Profile',
+        on_delete=models.CASCADE,
+        related_name='waitlist_entries',
+    )
+    notified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'mingle_waitlist'
+        verbose_name = 'Mingle Waitlist Entry'
+        verbose_name_plural = 'Mingle Waitlist Entries'
+        unique_together = ('mingle', 'profile')
+        ordering = ['created_at']
+
+    def __str__(self) -> str:
+        return f'{self.profile.display_name} waitlisted for {self.mingle.title}'

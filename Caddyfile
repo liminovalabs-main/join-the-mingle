@@ -1,9 +1,9 @@
 {
-    email hello@mingler.co.uk
+    email {$ADMIN_EMAIL:hello@mingler.co.uk}
     admin off
 }
 
-# Production Reverse Proxy for Mingler Platform (Handbook Chapter 07)
+# Production Reverse Proxy for Mingler Platform (Hostinger VPS + Caddy Automatic HTTPS)
 {$DOMAIN:mingler.co.uk} {
     encode zstd gzip
 
@@ -13,6 +13,7 @@
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
     }
 
     # High-speed static files directly from shared volume
@@ -28,13 +29,14 @@
         file_server
     }
 
-    # Route API, Admin, and Health probes to Django backend
-    @django path /api /api/* /admin /admin/* /health /health/*
+    # Route API, raw Django Admin (/django-admin/), and Health probes to Django backend
+    # Note: /admin/* is owned by the Next.js Standalone Founder Admin Console!
+    @django path /api /api/* /django-admin /django-admin/* /health /health/*
     handle @django {
         reverse_proxy backend:8000
     }
 
-    # Next.js Frontend (SSR & Static pages)
+    # Next.js Frontend (Consumer site + Standalone /admin/* Console)
     handle {
         reverse_proxy frontend:3000
     }

@@ -2,6 +2,9 @@
 
 @layer base {
   :root {
+    --font-archivo: "Archivo", system-ui, sans-serif;
+    --font-inter: "Inter", system-ui, sans-serif;
+
     /* Project Mingler — London Digital Atelier Design System */
     --background: 42 39% 94%;
     --foreground: 220 12% 10%;

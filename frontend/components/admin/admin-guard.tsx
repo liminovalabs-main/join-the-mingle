@@ -4,14 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/button";
 
 interface AdminGuardProps {
   children: React.ReactNode;
 }
 
 export function AdminGuard({ children }: AdminGuardProps) {
-  const { user, isAuthenticated, isLoading, openModal } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -57,13 +56,12 @@ export function AdminGuard({ children }: AdminGuardProps) {
 
           <div className="flex flex-col gap-3 pt-2">
             {!isAuthenticated ? (
-              <Button
-                type="button"
-                onClick={() => openModal("login")}
-                className="w-full rounded-full bg-brand-coral hover:bg-brand-coral/90 text-white font-bold uppercase tracking-wider text-xs py-5 shadow-lg shadow-brand-coral/20"
+              <Link
+                href="/admin/login"
+                className="inline-flex items-center justify-center w-full rounded-full bg-brand-coral hover:bg-brand-coral/90 text-white font-bold uppercase tracking-wider text-xs py-3.5 shadow-lg shadow-brand-coral/20 transition-colors"
               >
-                Sign In as Admin
-              </Button>
+                Sign In to Admin Console
+              </Link>
             ) : null}
             <Link
               href="/"

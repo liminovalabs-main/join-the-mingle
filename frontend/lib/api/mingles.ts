@@ -47,6 +47,12 @@ export async function getMingles(
   if (params?.include_past) {
     queryParams.set("include_past", "true");
   }
+  if (params?.is_curated !== undefined) {
+    queryParams.set("is_curated", String(params.is_curated));
+  }
+  if (params?.venue) {
+    queryParams.set("venue", params.venue);
+  }
 
   const queryString = queryParams.toString();
   const url = queryString ? `/mingles/?${queryString}` : "/mingles/";
@@ -71,6 +77,30 @@ export async function getMingleAttendees(
 ): Promise<MingleAttendeesResponse> {
   const response = await apiClient.get<MingleAttendeesResponse>(
     `/mingles/${id}/attendees/`
+  );
+  return response.data;
+}
+
+/**
+ * Join the waitlist for a sold-out published mingle.
+ */
+export async function joinMingleWaitlist(
+  mingleId: string
+): Promise<{ success: boolean; waitlist_id: string; mingle_id: string }> {
+  const response = await apiClient.post<{ success: boolean; waitlist_id: string; mingle_id: string }>(
+    `/mingles/${mingleId}/waitlist/`
+  );
+  return response.data;
+}
+
+/**
+ * Leave the waitlist for a mingle.
+ */
+export async function leaveMingleWaitlist(
+  mingleId: string
+): Promise<{ success: boolean }> {
+  const response = await apiClient.delete<{ success: boolean }>(
+    `/mingles/${mingleId}/waitlist/`
   );
   return response.data;
 }

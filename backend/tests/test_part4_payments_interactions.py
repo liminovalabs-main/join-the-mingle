@@ -94,6 +94,7 @@ def confirmed_booking(db, sample_mingle, member_user):
         unit_price=sample_mingle.ticket_price,
         total_amount=sample_mingle.ticket_price * 2,
         status='confirmed',
+        captured_at=timezone.now(),
     )
 
 
@@ -107,6 +108,7 @@ def second_confirmed_booking(db, sample_mingle, second_member):
         unit_price=sample_mingle.ticket_price,
         total_amount=sample_mingle.ticket_price,
         status='confirmed',
+        captured_at=timezone.now(),
     )
 
 

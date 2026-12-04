@@ -42,7 +42,7 @@ export function CategoryPills({
   onSelectCategory,
 }: CategoryPillsProps) {
   return (
-    <div className="w-full overflow-x-auto no-scrollbar py-2">
+    <div className="w-full overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2">
       <div className="flex items-center gap-2.5 min-w-max">
         {CATEGORIES.map((cat) => {
           const isSelected = selectedCategory === cat.key;

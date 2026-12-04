@@ -1,364 +1,388 @@
-# Production DevOps Deployment Runbook
-**The Definitive Field Guide for Deploying Django, Next.js, PostgreSQL, Redis, and Caddy on a Sovereign Linux VPS**
+# Mingler Production Deployment & DevOps Runbook
+**Step-by-Step Guide for Hostinger KVM 2 VPS (Ubuntu 24.04 LTS) + 123-reg Domain + Docker Compose + Caddy HTTPS + GitHub Actions CI/CD**
+
+> **Who this guide is for:** You can follow this runbook from top to bottom on a brand-new Hostinger KVM 2 VPS to take Mingler from zero to a live, HTTPS-secured, auto-deploying, backed-up production platform. Every step explains **what to run** and **why it matters**.
 
 ---
 
-## 1. System Architecture & DevOps Principles
+## 1. Production Architecture Overview (7 Containers on 1 KVM 2 VPS)
 
-This guide details the exact, battle-tested procedure for taking a modern full-stack web application from local development to a sovereign, production-hardened Linux Virtual Private Server (Hostinger KVM / Ubuntu 24.04 LTS) using Docker Compose v2 and Caddy.
+Your **Hostinger KVM 2** (2 vCPU, 8 GB RAM, 100 GB NVMe SSD) comfortably runs all 7 production containers inside Docker Compose v2 — no Kubernetes complexity needed:
 
 ```
                               [ Public Internet ]
                                        │
-                              Ports 80 / 443 (HTTPS)
+                          TCP Ports 80 & 443 ONLY
                                        ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│ Hostinger VPS (Ubuntu 24.04 LTS) — Host Firewall (UFW: [22, 80, 443]) │
-│                                                                        │
-│  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │ Caddy Edge Proxy (Automated TLS: mingler.co.uk & www redirect)   │  │
-│  └───────┬────────────────────────────────────────────┬─────────────┘  │
-│          │                                            │                │
-│          │ Forward: /*                                │ Forward:       │
-│          │                                            │ /api/*, /admin │
-│          ▼                                            │ /health/, etc. │
-│  ┌───────────────────────┐                            ▼                │
-│  │ Next.js Frontend      │ (Port 3000)   ┌──────────────────────────┐  │
-│  │ (Standalone Node.js)  │               │ Django API (Gunicorn)    │  │
-│  └───────────────────────┘               │ (Port 8000)              │  │
-│       [ Network: edge ]                  └────────────┬─────────────┘  │
-│                                                       │                │
-│                  ┌────────────────────────────────────┴─────┐          │
-│                  ▼                                          ▼          │
-│  ┌───────────────────────────────┐        ┌─────────────────────────┐  │
-│  │ Celery Worker & Beat          │        │ PostgreSQL 16 (Alpine)  │  │
-│  │ (Async Emails & Tasks)        │        │ (Port 5432 - NO EXPOSE) │  │
-│  └───────────────┬───────────────┘        └─────────────────────────┘  │
-│                  ▼                                                     │
-│  ┌───────────────────────────────┐              [ Network: data ]      │
-│  │ Redis 7.2 (Cache & Broker)    │              (internal: true)       │
-│  │ (Port 6379 - NO EXPOSE)       │                                     │
-│  └───────────────────────────────┘                                     │
-└────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ Hostinger KVM 2 VPS (Ubuntu 24.04 LTS) — Host Firewall (UFW: 22, 80, 443)   │
+│                                                                             │
+│  ┌───────────────────────────────────────────────────────────────────────┐  │
+│  │ 1. Caddy 2 Reverse Proxy (Automatic Let's Encrypt HTTPS + 301 www)    │  │
+│  └───────────────┬─────────────────────────────────────────┬─────────────┘  │
+│                  │                                         │                │
+│     /* (Site &   │                             /api/*      │                │
+│     /admin/*)    │                             /django-admin/*              │
+│                  ▼                             /health/    ▼                │
+│  ┌───────────────────────────┐             ┌─────────────────────────────┐  │
+│  │ 2. Next.js 16 Standalone  │             │ 3. Django 5.1 + Gunicorn    │  │
+│  │ (Node 22 Alpine :3000)    │             │ (2 workers × 2 threads :8000)│ │
+│  │ Consumer + /admin Console │             └──────────────┬──────────────┘  │
+│  └───────────────────────────┘                            │                 │
+│        [ Network: edge ]                                  │                 │
+│                                     ┌─────────────────────┴──────────────┐  │
+│                                     ▼                                    ▼  │
+│                      ┌────────────────────────────┐   ┌──────────────────┐  │
+│                      │ 4. Celery Worker (2 procs) │   │ 6. PostgreSQL 16 │  │
+│                      │ 5. Celery Beat (Scheduler) │   │ (Persistent Vol) │  │
+│                      └─────────────┬──────────────┘   └──────────────────┘  │
+│                                    ▼                                        │
+│                      ┌────────────────────────────┐   [ Network: data ]     │
+│                      │ 7. Redis 7.2 (AOF Durable) │   (internal: true —     │
+│                      │ Cache DB 0 / Broker DB 1   │    ZERO internet access)│
+│                      └────────────────────────────┘                         │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Core DevOps Principles Applied
-1. **Least Privilege:** Internal services (PostgreSQL, Redis) are never bound to public host ports. They exist solely inside a private Docker bridge network (`internal: true`).
-2. **Defence in Depth:** Dual-layer network security using both host UFW firewall rules and Docker internal network isolation.
-3. **Immutability & Statelessness:** Application containers are stateless; all persistent state is cleanly mounted to named Docker volumes (`postgres_data`, `media_data`, `caddy_data`).
-4. **Automated Ephemeral Lifecycle:** Zero-downtime rolling deploys and automatic database backups with 14-day retention.
-5. **No Cleartext Secrets:** Production environment files are locked down (`chmod 600`) and excluded from version control.
+### Public URL Routing Map
+
+| Public URL | Handled By | Purpose |
+| :--- | :--- | :--- |
+| `https://mingler.co.uk/` | **Next.js (`frontend:3000`)** | Consumer web platform |
+| `https://mingler.co.uk/admin` | **Next.js (`frontend:3000`)** | Standalone Founder & Operator Admin Console |
+| `https://mingler.co.uk/api/v1/` | **Django (`backend:8000`)** | REST API (Auth, Mingles, Bookings, Stripe, Admin) |
+| `https://mingler.co.uk/django-admin/` | **Django (`backend:8000`)** | Raw Django superuser admin (isolated from `/admin`) |
+| `https://mingler.co.uk/health/` | **Django (`backend:8000`)** | Liveness & DB/Redis readiness health probe |
+| `https://www.mingler.co.uk/*` | **Caddy** | Permanent `301` redirect to `https://mingler.co.uk/*` |
+
+**Why this architecture?**
+- **Zero CORS headaches:** Serving Next.js and Django on the exact same domain (`mingler.co.uk`) keeps cookies, CSRF, and API calls fast and simple.
+- **Database & Redis are unreachable from the internet:** Only Caddy binds to host ports `80` and `443`. PostgreSQL (`5432`) and Redis (`6379`) live inside a Docker `internal: true` network.
+- **Durable Redis AOF:** Because Mingler runs **Celery** for 24-hour invitation hold expiries, booking emails, SMS alerts, and referral reward minting, Redis runs with `--appendonly yes` so queued tasks survive restarts.
 
 ---
 
-## 2. Phase 1: Domain & DNS Configuration (123 Reg / Registrar)
+## 2. Phase 1 — Connect Your 123-reg Domain to Hostinger KVM 2
 
-Before running Caddy on the VPS, your domain's DNS records must be pointing to your VPS IP so Let's Encrypt can verify domain ownership over port 80 and issue SSL certificates automatically.
+> **Why do DNS first?** Caddy automatically requests free Let's Encrypt SSL/TLS certificates the moment it starts. Let's Encrypt checks your domain over port 80; if DNS is already pointing to your Hostinger VPS IPv4 address, HTTPS works on the very first boot.
 
-### Steps:
-1. Log in to your domain registrar (e.g., **123 Reg** at `https://www.123-reg.co.uk/`).
-2. Go to **Manage Domains** > Select your domain (`mingler.co.uk`) > **Manage DNS** (or Advanced DNS).
-3. Add or update the following DNS records:
+1. Log in to **Hostinger hPanel** → **VPS** → select your **KVM 2** server → copy its **Public IPv4 Address** (e.g. `185.x.x.x`).
+2. Log in to **123-reg** (`https://www.123-reg.co.uk/`) → **Control Panel** → **Manage Domains** → select your domain (`mingler.co.uk`) → **Manage DNS** → **Advanced DNS**.
+3. Add or update these two records:
 
-| Record Type | Name / Host | Destination / Value | TTL | Explanation |
+| Type | Hostname | Destination / Value | TTL | Why |
 | :--- | :--- | :--- | :--- | :--- |
-| **A** | `@` (apex) | `YOUR_HOSTINGER_VPS_IP` | 300 (or Auto) | Directs the root domain `mingler.co.uk` to the VPS IPv4 address. |
-| **CNAME** | `www` | `mingler.co.uk` | 300 (or Auto) | Directs `www.mingler.co.uk` to the root domain. |
+| **A** | `@` | `YOUR_HOSTINGER_VPS_IPV4` | `300` (5 min) | Points the root domain (`mingler.co.uk`) to your Hostinger VPS. |
+| **CNAME** | `www` | `mingler.co.uk.` *(or `mingler.co.uk`)* | `300` (5 min) | Points `www.mingler.co.uk` to your apex domain so Caddy can 301-redirect it. |
 
-### DNS Propagation Verification:
-From your local terminal, verify that the domain resolves to your VPS:
+4. **Important 123-reg cleanup checks:**
+   - **Remove** any default 123-reg parking `A` records for `@` or `www`.
+   - **Remove** any stale `AAAA` (IPv6) records unless you explicitly configure IPv6 on Hostinger (stale `AAAA` records are the #1 cause of Let's Encrypt HTTPS failures!).
+   - **Do NOT delete** existing email records (`MX`, `TXT` SPF/DKIM/DMARC).
+5. Verify DNS propagation from your local computer:
+
 ```bash
 dig +short mingler.co.uk
 dig +short www.mingler.co.uk
 ```
-*Expected output: Your VPS Public IPv4 address.*
+*Wait until both return your Hostinger VPS IPv4 address (usually 5–15 minutes).*
 
 ---
 
-## 3. Phase 2: First-Time SSH Connection & Base OS Hardening
+## 3. Phase 2 — Provision & Harden Hostinger KVM 2 (Ubuntu 24.04 LTS)
 
-Connect to your server via SSH from your terminal:
+> **Why harden before deploying?** Every public VPS on the internet receives automated SSH brute-force scans within minutes of booting. Creating a non-root `deploy` user, enabling SSH key login, adding swap memory, and locking down UFW protects your server and prevents Next.js builds from running out of RAM.
 
+### Step 2.1 — Initial SSH Login & System Update
+From your local terminal:
 ```bash
-ssh root@YOUR_HOSTINGER_VPS_IP
+ssh root@YOUR_HOSTINGER_VPS_IPV4
 ```
-
-### 1. Update OS Packages
-Always start by updating the package manager repositories and upgrading installed packages to patch known kernel and system vulnerabilities:
-
+Update Ubuntu packages, set timezone to UTC (prevents DST bugs in logs/cron), and install core utilities:
 ```bash
 apt update && apt upgrade -y
-```
-
-### 2. Set System Timezone to UTC
-Servers should always run in UTC to prevent daylight saving discrepancies in database timestamps and log aggregation:
-
-```bash
 timedatectl set-timezone UTC
+apt install -y curl wget git ufw fail2ban htop jq ca-certificates gnupg dnsutils
 ```
 
-### 3. Install Essential Base Packages
-Install essential Linux utilities for networking, source control, and file editing:
+### Step 2.2 — Add 4 GB Swap File (Recommended for KVM 2)
+> **Why?** Building Next.js 16 (Turbopack) + TypeScript while PostgreSQL and Django are running can briefly spike RAM. A 4 GB NVMe swap file acts as a safety cushion so builds never OOM-crash.
 
 ```bash
-apt install -y curl wget git ufw fail2ban htop jq net-tools ca-certificates gnupg
+fallocate -l 4G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+free -h
 ```
 
----
+### Step 2.3 — Create a Dedicated Non-Root `deploy` User & SSH Key
+> **Why?** Never run daily deployments or GitHub Actions as `root`. A dedicated `deploy` user limits blast radius and keeps audit trails clean.
 
-## 4. Phase 3: Host Firewall Hardening (UFW)
-
-Configure Uncomplicated Firewall (UFW) to enforce a strict default-deny policy.
-
+On the VPS:
 ```bash
-# 1. Set default policies: block all inbound, allow all outbound
-ufw default deny incoming
-ufw default allow outgoing
-
-# 2. Open only the required operational ports
-ufw allow 22/tcp comment 'SSH Management'
-ufw allow 80/tcp comment 'HTTP (ACME Challenge / Caddy)'
-ufw allow 443/tcp comment 'HTTPS (Secure Traffic)'
-
-# 3. Enable the firewall
-ufw --force enable
-
-# 4. Verify firewall status
-ufw status verbose
+adduser --disabled-password --gecos "" deploy
+usermod -aG sudo deploy
+mkdir -p /home/deploy/.ssh
+chmod 700 /home/deploy/.ssh
+```
+On your **local machine**, if you don't have an SSH key yet, generate one (`ssh-keygen -t ed25519`), then copy your public key (`cat ~/.ssh/id_ed25519.pub`) and paste it into `/home/deploy/.ssh/authorized_keys` on the VPS:
+```bash
+# On the VPS:
+nano /home/deploy/.ssh/authorized_keys
+# Paste your local public key, save (Ctrl+O, Enter, Ctrl+X)
+chmod 600 /home/deploy/.ssh/authorized_keys
+chown -R deploy:deploy /home/deploy/.ssh
+```
+**Test logging in as `deploy` in a SECOND terminal window before disabling password/root login:**
+```bash
+ssh deploy@YOUR_HOSTINGER_VPS_IPV4
+```
+Once confirmed working, harden SSH on the VPS:
+```bash
+sudo sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo systemctl reload ssh
 ```
 
-*DevOps Explanation:*
-Ports 8000 (Django), 3000 (Next.js), 5432 (Postgres), and 6379 (Redis) are completely closed on the host interface. Only Caddy will accept incoming traffic on ports 80/443 and proxy it internally.
-
----
-
-## 5. Phase 4: Install Official Docker Engine v2 & Compose Plugin
-
-Never use the outdated distribution packages (`apt install docker.io`). Always install Docker Engine v2 directly from Docker's official repository:
+### Step 2.4 — Configure Host Firewall (UFW)
+> **Why?** Default-deny inbound traffic so ONLY SSH (`22`), HTTP (`80`), and HTTPS (`443`) are reachable. Because `compose.yaml` does NOT publish ports `3000`, `8000`, `5432`, or `6379` to the host, Docker cannot bypass UFW.
 
 ```bash
-# 1. Run official automated Docker installation script
-curl -fsSL https://get.docker.com | sh
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp comment 'SSH Admin'
+sudo ufw allow 80/tcp comment 'Caddy HTTP / ACME'
+sudo ufw allow 443/tcp comment 'Caddy HTTPS'
+sudo ufw --force enable
+sudo ufw status verbose
+```
+*(Also enable Hostinger hPanel's built-in VPS Firewall with the same 3 inbound rules: TCP 22, 80, 443.)*
 
-# 2. Enable Docker to start automatically on system boot
-systemctl enable docker
-systemctl start docker
+### Step 2.5 — Install Official Docker Engine & Docker Compose v2
+> **Why?** Ubuntu's default `docker.io` package is outdated. Docker's official repository gives you modern Compose v2 (`docker compose`) and security patches.
 
-# 3. Verify Docker Engine and Compose v2 versions
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo systemctl enable --now docker
+sudo usermod -aG docker deploy
+# Log out and back in as 'deploy' so the docker group takes effect:
+exit
+```
+Reconnect as `deploy` and verify:
+```bash
+ssh deploy@YOUR_HOSTINGER_VPS_IPV4
 docker --version
 docker compose version
 ```
 
 ---
 
-## 6. Phase 5: Project Directory & Repository Cloning
+## 4. Phase 3 — Clone the Repository & Configure Production Secrets
 
-Deploy application code in the standard Linux `/opt` directory:
+### Step 3.1 — Clone into `/opt/mingler`
+> **Why `/opt/mingler`?** Standard Linux convention for self-hosted production applications, matching our `deploy.sh`, `backup-db.sh`, and GitHub Actions workflow paths.
 
 ```bash
-# 1. Create and navigate to deployment directory
-mkdir -p /opt
+sudo mkdir -p /opt/mingler /var/backups/mingler
+sudo chown -R deploy:deploy /opt/mingler /var/backups/mingler
 cd /opt
-
-# 2. Clone the repository from GitHub
 git clone https://github.com/liminovalabs-main/join-the-mingle.git mingler
 cd /opt/mingler
+```
+*(If the GitHub repo is private, create a read-only GitHub Deploy Key on the VPS with `ssh-keygen -t ed25519 -f ~/.ssh/github_deploy`, add `~/.ssh/github_deploy.pub` in GitHub Repo → Settings → Deploy Keys, and clone via SSH `git@github.com:...`.)*
 
-# 3. Verify directory contents
-ls -la
+### Step 3.2 — Generate Strong Secrets & Create `.env.production`
+> **Why?** Never reuse development passwords or commit `.env.production` to Git. Generate unique, cryptographically random secrets directly on the server.
+
+Generate two fresh secrets right inside your VPS terminal:
+```bash
+python3 -c 'import secrets; print("DJANGO_SECRET_KEY=" + secrets.token_urlsafe(48))'
+python3 -c 'import secrets; print("POSTGRES_PASSWORD=" + secrets.token_urlsafe(32))'
+```
+Copy the template and fill in your live values:
+```bash
+cp .env.production.example .env.production
+chmod 600 .env.production
+nano .env.production
+```
+Fill in:
+- `DOMAIN=mingler.co.uk` and `WWW_DOMAIN=www.mingler.co.uk` and `ADMIN_EMAIL=hello@mingler.co.uk`
+- Your generated `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` (update `DATABASE_URL` with the same password!)
+- Live **Stripe** keys (`STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_IDENTITY_WEBHOOK_SECRET`)
+- Live **Twilio** keys (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_FROM_NUMBER`)
+- Live **SMTP / Resend** email credentials (`EMAIL_HOST`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`)
+- Live **Google / Apple OAuth** credentials
+
+Verify permissions are locked down (`-rw-------`):
+```bash
+ls -la .env.production
 ```
 
 ---
 
-## 7. Phase 6: Production Secrets & Environment Configuration
+## 5. Phase 4 — First Production Launch & Verification
 
-### 1. Create `/opt/mingler/.env.production`
-Use the shell heredoc (`cat << 'EOF' > ...`) command below to create the production environment file on the server. Replace any placeholders with your live values:
-
-```bash
-cat << 'EOF' > /opt/mingler/.env.production
-# ============================================================
-# Project Mingler — Production Environment Configuration
-# ============================================================
-
-# --- Django Core ---
-DJANGO_SECRET_KEY=94c8e7b32d0f1a56e4c8b2a19f0e3d2c8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d
-DJANGO_DEBUG=False
-DJANGO_ALLOWED_HOSTS=mingler.co.uk,www.mingler.co.uk,localhost,127.0.0.1,backend
-DJANGO_SETTINGS_MODULE=config.settings.production
-FRONTEND_URL=https://mingler.co.uk
-CORS_ALLOWED_ORIGINS=https://mingler.co.uk,https://www.mingler.co.uk
-
-# --- PostgreSQL ---
-POSTGRES_DB=mingler_prod
-POSTGRES_USER=mingler_admin
-POSTGRES_PASSWORD=Mingler2026_SecureDbPass!
-POSTGRES_HOST=db
-POSTGRES_PORT=5432
-DATABASE_URL=postgres://mingler_admin:Mingler2026_SecureDbPass!@db:5432/mingler_prod
-
-# --- Redis & Celery ---
-REDIS_URL=redis://redis:6379/0
-CELERY_BROKER_URL=redis://redis:6379/1
-CELERY_RESULT_BACKEND=redis://redis:6379/2
-
-# --- Stripe Payments (Live or Test) ---
-STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
-STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
-STRIPE_WEBHOOK_SECRET=whsec_your_webhook_signing_secret_here
-STRIPE_TEST_WEBHOOK_SECRET=whsec_your_test_webhook_secret_here
-
-# --- Email / SMTP (Transactional OTPs & Booking Confirmations) ---
-EMAIL_HOST=smtp.resend.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_USE_SSL=False
-EMAIL_HOST_USER=resend
-EMAIL_HOST_PASSWORD=re_your_resend_api_key_here
-DEFAULT_FROM_EMAIL=Mingler <onboarding@resend.dev>
-
-# --- Google OAuth ---
-GOOGLE_CLIENT_ID=your_google_client_id_here.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your_google_client_secret_here
-
-# --- JWT Lifetime ---
-JWT_ACCESS_TOKEN_LIFETIME_MINUTES=30
-JWT_REFRESH_TOKEN_LIFETIME_DAYS=14
-EOF
-```
-
-### 2. Lock Down File Permissions (Strict Least-Privilege)
-Ensure only the server administrator can read sensitive API keys and database credentials:
-
-```bash
-chmod 600 /opt/mingler/.env.production
-```
-
----
-
-## 8. Phase 7: Execute the Zero-Downtime Deployment
-
-### 1. Grant Script Execution Permissions
+### Step 4.1 — Run the Automated Deployment Script
 ```bash
 cd /opt/mingler
 chmod +x scripts/deploy.sh scripts/backup-db.sh
+bash scripts/deploy.sh
 ```
+**What `scripts/deploy.sh` does automatically (in safe order):**
+1. Pulls the latest `origin/main` commit and records its SHA.
+2. Validates `compose.yaml` against `.env.production` (`docker compose config --quiet`).
+3. Starts `db` (PostgreSQL 16) and `redis` (Redis 7.2 AOF) and waits for `pg_isready`.
+4. Takes a pre-migration database backup (on subsequent deploys).
+5. Builds the multi-stage `backend` (Python 3.12 + Gunicorn) and `frontend` (Node 22 + Next.js 16 standalone) images.
+6. Runs `python manage.py migrate --noinput`, `collectstatic --noinput`, and `check --deploy`.
+7. Launches all 7 containers (`caddy`, `frontend`, `backend`, `celery-worker`, `celery-beat`, `db`, `redis`).
+8. Verifies both the internal health endpoint and `https://mingler.co.uk/health/`, then prunes old dangling Docker images.
 
-### 2. Run the Deployment Script
+### Step 4.2 — Create Your Founder Admin Account
+Once the containers are up, create the live Founder Admin account:
 ```bash
-./scripts/deploy.sh
+cd /opt/mingler
+docker compose --env-file .env.production -f compose.yaml exec backend python manage.py createsuperuser
 ```
+*(Ensure the user's `role` is `'admin'` — `createsuperuser` sets `role='admin'`, `is_staff=True`, `is_superuser=True`, and `is_email_verified=True`.)*
 
-### Detailed Breakdown of What `deploy.sh` Executes:
-1. `git pull origin main`: Synchronizes the latest production commit.
-2. `docker compose build --pull`: Compiles the Next.js standalone runner and Django Gunicorn images using multi-stage caching.
-3. `docker compose up -d db redis`: Starts database and cache containers.
-4. `pg_isready`: Waits until PostgreSQL is accepting connections.
-5. `python manage.py migrate --no-input`: Applies any pending database schema migrations.
-6. `python manage.py collectstatic --no-input`: Gathers and compresses all Django static files into the shared Docker volume.
-7. `docker compose up -d`: Starts Caddy, Next.js, Django, and Celery workers.
-8. `Caddy TLS Provisioning`: Caddy automatically requests and installs valid SSL/TLS certificates for `mingler.co.uk` and `www.mingler.co.uk`.
-9. `Health Probe`: Executes `curl -f http://localhost:8000/health/` to verify zero regressions.
+### Step 4.3 — Verify Live HTTPS, API & Standalone Admin Console
+```bash
+docker compose --env-file .env.production -f compose.yaml ps
+curl -I https://mingler.co.uk
+curl -I https://www.mingler.co.uk   # Expect HTTP 301 -> https://mingler.co.uk/
+curl -fsS https://mingler.co.uk/health/
+```
+Then open in your browser:
+- `https://mingler.co.uk` — Consumer homepage loads over valid HTTPS padlock.
+- `https://mingler.co.uk/admin/login` — Sign in with your Founder Admin credentials and confirm automatic redirect to the standalone `/admin` console.
+- `https://mingler.co.uk/django-admin/` — Confirm raw Django Admin is accessible separately.
 
 ---
 
-## 9. Phase 8: Verify Live Services & Health Checks
+## 6. Phase 5 — Configure GitHub Actions CI/CD (Auto-Test & Safe Deploy)
 
-Check container statuses:
+> **Why CI/CD?** You will iterate rapidly after launch. With `.github/workflows/ci.yml` and `.github/workflows/deploy.yml`, every push or PR runs **164+ backend tests against real PostgreSQL 16 + Redis 7.2**, **141+ frontend Vitest tests + TypeScript + Next.js production build**, and **Docker Compose validation**. Only green `main` builds deploy to your Hostinger KVM 2 over SSH.
+
+### Step 5.1 — Create a Dedicated CI/CD SSH Key on the VPS
 ```bash
-docker compose ps
+# On the VPS as 'deploy':
+ssh-keygen -t ed25519 -f ~/.ssh/github_actions_deploy -N "" -C "github-actions-mingler"
+cat ~/.ssh/github_actions_deploy.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+Print the private key (to paste into GitHub Secrets) and the VPS host fingerprint:
+```bash
+cat ~/.ssh/github_actions_deploy
+ssh-keyscan -H YOUR_HOSTINGER_VPS_IPV4
 ```
 
-*Expected output: All 7 services (`caddy`, `frontend`, `backend`, `celery-worker`, `celery-beat`, `db`, `redis`) in state `Up` or `Up (healthy)`.*
+### Step 5.2 — Add GitHub Environment & Secrets
+1. Go to your GitHub Repository → **Settings** → **Environments** → click **New environment** → name it `production`.
+   - *(Optional but recommended)* Enable **Required reviewers** if you want a 1-click manual approval before each production deploy.
+2. Under **Environment secrets** (or Repository **Secrets and variables → Actions**), add:
 
-### Perform Smoke Tests:
-```bash
-# 1. Internal API Health Probe
-curl -fsS http://localhost:8000/health/
+| Secret Name | Value | Why |
+| :--- | :--- | :--- |
+| `VPS_HOST` | `YOUR_HOSTINGER_VPS_IPV4` | Target Hostinger KVM 2 IP address |
+| `VPS_USER` | `deploy` | Non-root deployment user |
+| `VPS_SSH_KEY` | Full contents of `~/.ssh/github_actions_deploy` | Authenticates GitHub Actions over SSH |
+| `VPS_KNOWN_HOSTS` | Output of `ssh-keyscan -H YOUR_VPS_IP` | Prevents SSH MITM attacks (`StrictHostKeyChecking=yes`) |
 
-# 2. Edge Reverse Proxy Response
-curl -I http://localhost/health/
+3. *(Optional)* Under **Variables**, add `PUBLIC_DOMAIN` = `mingler.co.uk` (defaults to `mingler.co.uk`).
+4. **Protect `main` branch:** GitHub Repo → **Settings** → **Branches** → **Add branch protection rule** for `main` → require status checks (`Backend Pytest`, `Frontend Typecheck, Vitest & Next.js Build`, `Validate Docker Compose Manifest`).
 
-# 3. Live HTTPS Public Domain Check
-curl -I https://mingler.co.uk/
-```
-
-### View Live Application Logs:
-```bash
-# View last 50 lines of logs across all services
-docker compose logs --tail=50
-
-# Follow backend logs in real time
-docker compose logs -f backend
-
-# Follow Caddy web traffic and SSL logs
-docker compose logs -f caddy
-```
+### Step 5.3 — How Future Releases Work
+- **Automatic:** Merge a reviewed PR into `main` → CI runs all tests → once green, `Deploy to Hostinger VPS` automatically SSHs in, runs `scripts/deploy.sh`, and verifies `https://mingler.co.uk/health/`.
+- **Manual:** Go to GitHub → **Actions** → **Deploy to Hostinger VPS** → **Run workflow**.
 
 ---
 
-## 10. Phase 9: Automated Daily Database Backups (Cron)
+## 7. Phase 6 — Automated Nightly Backups & Mandatory Restore Drill
 
-Never launch a production database without automated off-container backups.
+> **Why?** A backup that lives only on the VPS can be lost if the VPS fails, and a backup you have never tested restoring is an assumption, not a recovery plan.
 
-### 1. Schedule the Nightly Cron Job
-Run:
+### Step 6.1 — Schedule Nightly Backups (3:00 AM UTC)
 ```bash
 (crontab -l 2>/dev/null; echo "0 3 * * * /opt/mingler/scripts/backup-db.sh >> /var/log/mingler_backup.log 2>&1") | crontab -
-```
-
-### 2. Verify Cron Configuration
-```bash
 crontab -l
 ```
-
-### 3. Test the Backup Script Manually
-Verify that the backup script successfully creates a compressed database snapshot:
+Run a test backup immediately:
 ```bash
 /opt/mingler/scripts/backup-db.sh
 ls -lh /var/backups/mingler/
 ```
-*Expected output: A gzipped SQL file e.g. `mingler_db_20261115_205000.sql.gz`.*
+*(Creates a compressed PostgreSQL custom-format `.dump` file with `chmod 600` and 14-day local rotation.)*
+
+### Step 6.2 — Off-Server Backups (Cloudflare R2 / S3 via `rclone`)
+Install `rclone` (`sudo apt install -y rclone`), configure an encrypted remote (e.g. `r2:mingler-db-backups`), and add `BACKUP_RCLONE_REMOTE=r2:mingler-db-backups` to `.env.production`. `scripts/backup-db.sh` will automatically copy every nightly dump off-server.
+
+### Step 6.3 — Restore Drill Procedure (Test Before Launch!)
+```bash
+cd /opt/mingler
+# Restore into a temporary verification database (NEVER overwrite prod during a drill):
+docker compose --env-file .env.production -f compose.yaml exec -T db \
+  sh -c 'createdb -U "$POSTGRES_USER" mingler_restore_test'
+docker compose --env-file .env.production -f compose.yaml exec -T db \
+  sh -c 'pg_restore -U "$POSTGRES_USER" -d mingler_restore_test --no-owner' \
+  < /var/backups/mingler/mingler_db_YYYYMMDDTHHMMSSZ.dump
+# Verify row counts, then drop the test DB:
+docker compose --env-file .env.production -f compose.yaml exec -T db \
+  sh -c 'dropdb -U "$POSTGRES_USER" mingler_restore_test'
+```
 
 ---
 
-## 11. Day-2 Operations Runbook
+## 8. Day-2 Operations, Rollback & Troubleshooting
 
-### How to Release Future Code Updates:
-Whenever you push new commits to GitHub `main`, simply log in to your VPS and run:
+### Useful Daily Commands
 ```bash
 cd /opt/mingler
-./scripts/deploy.sh
+# Container health & status
+docker compose --env-file .env.production -f compose.yaml ps
+# Live logs
+docker compose --env-file .env.production -f compose.yaml logs -f --tail=100 backend frontend caddy
+# Resource usage (RAM/CPU/Disk)
+docker stats --no-stream && df -h && free -h
+# Zero-downtime Caddyfile reload
+docker compose --env-file .env.production -f compose.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-### How to Update Environment Variables:
-If you add or modify a secret in `.env.production`:
+### Safe Rollback Procedure
+If a release introduces a bug:
 ```bash
 cd /opt/mingler
-nano .env.production
-# Edit your key, save with Ctrl+O, Enter, Ctrl+X
-docker compose up -d backend celery-worker celery-beat
+git log -n 5 --oneline
+git checkout <LAST_KNOWN_GOOD_SHA>
+docker compose --env-file .env.production -f compose.yaml build backend frontend
+docker compose --env-file .env.production -f compose.yaml up -d --remove-orphans
 ```
+*(Note: Rolling back code does not undo database migrations. Prefer additive schema migrations and keep a pre-migration backup.)*
 
-### How to Update Caddy Configuration with Zero Downtime:
-If you edit `Caddyfile`:
-```bash
-cd /opt/mingler
-nano Caddyfile
-docker compose exec caddy caddy reload
-```
-*(Caddy reloads configuration in milliseconds without dropping active TCP connections).*
+### Common Symptoms & First Checks
 
-### How to Restore a Database from Backup:
-In the event of accidental data corruption:
-```bash
-cd /opt/mingler
-# 1. Unzip the target backup file
-gunzip -c /var/backups/mingler/mingler_db_YYYYMMDD_HHMMSS.sql.gz > /tmp/restore.sql
+| Symptom | Likely Cause & First Check |
+| :--- | :--- |
+| **502 Bad Gateway** | Check `docker compose ... ps` and `logs backend frontend`. Ensure both containers are `healthy`. |
+| **HTTPS / SSL fails** | Check `dig +short mingler.co.uk`, UFW ports 80/443, stale `AAAA` records on 123-reg, and `logs caddy`. |
+| **Django `400 Bad Request`** | Verify `DJANGO_ALLOWED_HOSTS` includes `mingler.co.uk,www.mingler.co.uk,backend`. |
+| **CSRF Verification Failed** | Verify `CSRF_TRUSTED_ORIGINS=https://mingler.co.uk,https://www.mingler.co.uk`. |
+| **Stripe Webhooks Failing** | Confirm Stripe Dashboard webhook endpoint is `https://mingler.co.uk/api/v1/payments/webhook/` and `STRIPE_WEBHOOK_SECRET` matches `.env.production`. |
+| **Disk Space Low** | Run `docker system df` and `docker builder prune -f` (never prune named volumes!). |
 
-# 2. Pipe the SQL dump directly into the PostgreSQL container
-docker compose exec -T db psql -U mingler_admin -d mingler_prod < /tmp/restore.sql
+---
 
-# 3. Clean up the temporary unzipped file
-rm /tmp/restore.sql
-```
+## 9. Production Launch Checklist (Go-Live Gate)
+
+- [ ] Backend `pytest` (`164+` tests) and Frontend `vitest` (`141+` tests) + `next build` pass in GitHub Actions CI.
+- [ ] `DJANGO_DEBUG=False`, unique `DJANGO_SECRET_KEY`, and strict `DJANGO_ALLOWED_HOSTS` set in `.env.production` (`chmod 600`).
+- [ ] Non-root `deploy` user, SSH key auth, root/password SSH disabled, and UFW (`22, 80, 443`) + Hostinger Firewall enabled.
+- [ ] PostgreSQL (`5432`) and Redis (`6379`) are NOT published to the host (confirmed via `docker compose ... ps`).
+- [ ] 123-reg `A` (`@`) and `CNAME` (`www`) resolve to Hostinger KVM 2 IPv4, with no stale `AAAA` records.
+- [ ] `https://mingler.co.uk`, `https://www.mingler.co.uk` (301 redirect), `/health/`, `/admin/login`, and `/django-admin/` verified live over HTTPS.
+- [ ] Stripe live webhook, Twilio SMS Verify, and SMTP transactional emails tested end-to-end.
+- [ ] Nightly `backup-db.sh` cron scheduled, off-server backup configured, and a test restore verified.
+- [ ] GitHub Actions `production` environment secrets (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`) configured and tested via a `workflow_dispatch` deploy.
+- [ ] External uptime monitor (e.g., UptimeRobot / Better Stack) watching `https://mingler.co.uk/health/` every 5 minutes.

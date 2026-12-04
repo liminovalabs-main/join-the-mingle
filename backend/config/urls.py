@@ -17,8 +17,8 @@ urlpatterns = [
     path('health/', HealthCheckView.as_view(), name='health-check'),
     path('api/v1/health/', HealthCheckView.as_view(), name='api-v1-health-check'),
 
-    # Django Admin
-    path('admin/', admin.site.urls),
+    # Django Admin (moved to /django-admin/ so /admin belongs to the standalone Next.js Admin Console)
+    path('django-admin/', admin.site.urls),
 
     # API v1 Routes
     path('api/v1/auth/', include('apps.users.urls.auth_urls')),
@@ -28,6 +28,9 @@ urlpatterns = [
     path('api/v1/bookings/', include('apps.bookings.urls')),
     path('api/v1/payments/', include('apps.payments.urls')),
     path('api/v1/interactions/', include('apps.interactions.urls')),
+    path('api/v1/referrals/', include('apps.referrals.urls')),
+    path('api/v1/notifications/', include('apps.notifications.urls')),
+    path('api/v1/core/', include('apps.core.urls')),
     path('api/v1/admin/', include('apps.administration.urls')),
 
     # API Documentation

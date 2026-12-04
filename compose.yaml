@@ -1,7 +1,32 @@
+# ==============================================================================
+# Project Mingler — Production Docker Compose Stack (Hostinger KVM 2 VPS)
+# ==============================================================================
+# Run with: docker compose --env-file .env.production -f compose.yaml up -d
+#
+# Network security model:
+#   - ONLY Caddy publishes public ports (80, 443).
+#   - PostgreSQL (5432) and Redis (6379) live strictly on the internal 'data'
+#     network with zero host port bindings.
+#   - Every container enforces JSON log rotation to protect VPS NVMe storage.
+# ==============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - .env.production
+    environment:
+      DOMAIN: ${DOMAIN:-mingler.co.uk}
+      WWW_DOMAIN: ${WWW_DOMAIN:-www.mingler.co.uk}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-hello@mingler.co.uk}
     ports:
       - "80:80"
       - "443:443"
@@ -17,37 +42,51 @@ services:
       backend:
         condition: service_healthy
       frontend:
-        condition: service_started
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: https://mingler.co.uk/api/v1
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:-mingler.co.uk}/api/v1
     restart: unless-stopped
+    logging: *default-logging
     environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=https://mingler.co.uk/api/v1
-      - PORT=3000
-      - HOSTNAME=0.0.0.0
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: https://${DOMAIN:-mingler.co.uk}/api/v1
+      INTERNAL_API_URL: http://backend:8000
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
     networks:
       - edge
     expose:
       - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    depends_on:
+      backend:
+        condition: service_healthy
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.production
     environment:
-      - DJANGO_SETTINGS_MODULE=config.settings.production
-      - POSTGRES_HOST=db
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
     volumes:
       - staticfiles_data:/app/staticfiles
       - media_data:/app/media
@@ -57,11 +96,11 @@ services:
     expose:
       - "8000"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/ || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health/ || exit 1"]
       interval: 15s
       timeout: 5s
-      retries: 3
-      start_period: 20s
+      retries: 5
+      start_period: 25s
     depends_on:
       db:
         condition: service_healthy
@@ -74,13 +113,16 @@ services:
       dockerfile: Dockerfile
     command: celery -A config worker -l info --concurrency=2
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.production
     environment:
-      - DJANGO_SETTINGS_MODULE=config.settings.production
-      - POSTGRES_HOST=db
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
     volumes:
       - media_data:/app/media
     networks:
@@ -97,13 +139,16 @@ services:
       dockerfile: Dockerfile
     command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env.production
     environment:
-      - DJANGO_SETTINGS_MODULE=config.settings.production
-      - POSTGRES_HOST=db
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
     networks:
       - data
     depends_on:
@@ -115,6 +160,7 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *default-logging
     volumes:
       - postgres_data:/var/lib/postgresql/data
     env_file:
@@ -122,18 +168,30 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mingler_prod}
       POSTGRES_USER: ${POSTGRES_USER:-mingler_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
     networks:
       - data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mingler_admin} -d ${POSTGRES_DB:-mingler_prod}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7.2-alpine
+    # Durable AOF persistence because Redis DB 1 backs Celery booking/email tasks
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
     restart: unless-stopped
+    logging: *default-logging
     volumes:
       - redis_data:/data
     networks:

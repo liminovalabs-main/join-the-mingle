@@ -10,7 +10,7 @@ const mockMingle: Mingle = {
   description: "An intimate evening exploring artisanal gin cocktails.",
   experience_type: "cocktails",
   experience_type_display: "Cocktail Evening",
-  event_date: "2026-11-20",
+  event_date: "2027-06-20",
   start_time: "19:30:00",
   duration_minutes: 120,
   ticket_price: "42.00",

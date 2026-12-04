@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,16 @@ function RegisterForm({ initialEmail }: { initialEmail: string }) {
   const [displayName, setDisplayName] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [passwordConfirm, setPasswordConfirm] = React.useState("");
+  const [referralCode, setReferralCode] = React.useState(() => {
+    if (typeof window !== "undefined") {
+      const fromUrl = new URLSearchParams(window.location.search).get("ref");
+      if (fromUrl?.trim()) return fromUrl.trim().toUpperCase();
+      return sessionStorage.getItem("mingler_referral_code") || "";
+    }
+    return "";
+  });
+  const [acceptedLegal, setAcceptedLegal] = React.useState(false);
+  const [marketingConsent, setMarketingConsent] = React.useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -57,10 +68,20 @@ function RegisterForm({ initialEmail }: { initialEmail: string }) {
       setError("Passwords do not match.");
       return;
     }
+    if (!acceptedLegal) {
+      setError("Please accept the Terms & Conditions and Privacy Policy to continue.");
+      return;
+    }
 
     setError("");
     setIsLoading(true);
-    await register(email, password, passwordConfirm, displayName);
+    const nowIso = new Date().toISOString();
+    await register(email, password, passwordConfirm, displayName, {
+      terms_accepted_at: nowIso,
+      privacy_accepted_at: nowIso,
+      marketing_consent: marketingConsent,
+      referral_code: referralCode.trim() || undefined,
+    });
     setIsLoading(false);
   };
 
@@ -235,9 +256,55 @@ function RegisterForm({ initialEmail }: { initialEmail: string }) {
           </div>
         )}
 
-        <p className="text-[11px] text-brand-ivory/60 leading-relaxed text-center sm:text-left">
-          By joining, you agree to our Terms of Experience and confirm you are 18+ years of age.
-        </p>
+        <div className="space-y-1">
+          <label
+            htmlFor="register-referral-code"
+            className="text-[11px] font-semibold uppercase tracking-wider text-brand-ivory/60"
+          >
+            Referral code (optional)
+          </label>
+          <Input
+            id="register-referral-code"
+            type="text"
+            value={referralCode}
+            onChange={(e) => setReferralCode(e.target.value)}
+            placeholder="e.g. MING-1234ABCD"
+            className="bg-white/5 border-brand-ivory/15 text-brand-ivory placeholder:text-brand-ivory/35 h-10"
+          />
+        </div>
+
+        <div className="space-y-2 pt-1 text-[11px] text-brand-ivory/75">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={acceptedLegal}
+              onChange={(e) => setAcceptedLegal(e.target.checked)}
+              className="mt-0.5 rounded border-brand-ivory/30"
+              required
+            />
+            <span>
+              I confirm I am 18+ and agree to the{" "}
+              <Link href="/terms" className="underline text-brand-coral">
+                Terms &amp; Conditions
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline text-brand-coral">
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
+
+          <label className="flex items-start gap-2 cursor-pointer text-brand-ivory/60">
+            <input
+              type="checkbox"
+              checked={marketingConsent}
+              onChange={(e) => setMarketingConsent(e.target.checked)}
+              className="mt-0.5 rounded border-brand-ivory/30"
+            />
+            <span>Send me curated London mingle invitations and member perks (optional).</span>
+          </label>
+        </div>
 
         <Button
           type="submit"

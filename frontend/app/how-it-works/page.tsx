@@ -258,7 +258,7 @@ export default function HowItWorksPage() {
           <div className="flex items-center gap-2 mb-3">
             <ShieldCheck className="h-5 w-5 text-[#5C6B5A]" />
             <span className="text-xs font-semibold uppercase tracking-[0.25em] text-[#5C6B5A]">
-              The Mingler Guarantee
+              The mingler standard
             </span>
           </div>
           <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#1A2624]">

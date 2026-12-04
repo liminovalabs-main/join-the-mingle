@@ -28,26 +28,26 @@ export function VenuePartnerCta() {
           </h2>
 
           <p className="mt-4 text-base leading-relaxed text-brand-ivory/80">
-            Fill tables during off-peak times with verified, polite, and engaged diners. Zero listing fees, zero upfront risk &mdash; we bring the crowd, you deliver the hospitality.
+            Fill quieter nights with verified, pre-booked, and engaged London guests. Zero listing fees, zero upfront risk &mdash; we bring the crowd, you deliver the hospitality.
           </p>
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-brand-ivory/90">
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Full control over dates & table caps</span>
+              <span>Full control over dates &amp; capacity</span>
             </div>
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Automated payouts via Stripe Connect</span>
+              <span>Transparent post-event venue payouts</span>
             </div>
           </div>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-4 sm:items-center">
             <Link
-              href="/venue/register"
+              href="/partner"
               className="group inline-flex items-center justify-center gap-2 rounded-full bg-brand-coral px-7 py-3.5 font-semibold text-white transition-all hover:bg-brand-coral/90 shadow-lg shadow-brand-coral/25 active:scale-95 cursor-pointer"
             >
-              <span>Register Your Venue</span>
+              <span>Partner With Us</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
             <Link

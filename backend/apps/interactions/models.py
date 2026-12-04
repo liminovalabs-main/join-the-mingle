@@ -66,6 +66,16 @@ class Connection(BaseModel):
         default=False,
         help_text='Whether both members have seen the celebration screen.',
     )
+    is_disconnected = models.BooleanField(default=False, db_index=True)
+    disconnected_by = models.ForeignKey(
+        'users.Profile',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='connections_disconnected',
+    )
+    disconnected_at = models.DateTimeField(null=True, blank=True)
+    share_future_bookings = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'connections'
@@ -73,6 +83,106 @@ class Connection(BaseModel):
 
     def __str__(self) -> str:
         return f'{self.profile_a.display_name} ↔ {self.profile_b.display_name}'
+
+
+class FriendRequest(BaseModel):
+    """Email-initiated friend request separate from post-mingle Connection."""
+
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('accepted', 'Accepted'),
+        ('rejected', 'Rejected'),
+    )
+
+    sender = models.ForeignKey(
+        'users.Profile',
+        on_delete=models.CASCADE,
+        related_name='sent_friend_requests',
+    )
+    receiver = models.ForeignKey(
+        'users.Profile',
+        on_delete=models.CASCADE,
+        related_name='received_friend_requests',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending',
+    )
+
+    class Meta:
+        db_table = 'friend_requests'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sender', 'receiver'],
+                name='uniq_friend_request_pair',
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(sender=models.F('receiver')),
+                name='chk_friend_request_not_self',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['receiver', 'status']),
+            models.Index(fields=['sender', 'status']),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.sender.display_name} → {self.receiver.display_name} ({self.status})'
+
+
+class SafetyReport(BaseModel):
+    """Confidential member or event safety report submitted for admin review."""
+
+    REASON_CHOICES = (
+        ('safety_concern', 'Safety concern'),
+        ('inappropriate_behavior', 'Inappropriate behavior'),
+        ('inaccurate_profile', 'Inaccurate profile'),
+        ('other', 'Other'),
+    )
+    STATUS_CHOICES = (
+        ('open', 'Open'),
+        ('under_review', 'Under review'),
+        ('resolved', 'Resolved'),
+    )
+
+    reporter = models.ForeignKey(
+        'users.Profile',
+        on_delete=models.CASCADE,
+        related_name='safety_reports_filed',
+    )
+    reported_profile = models.ForeignKey(
+        'users.Profile',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='safety_reports_received',
+    )
+    mingle = models.ForeignKey(
+        'mingles.Mingle',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='safety_reports',
+    )
+    reason = models.CharField(max_length=50, choices=REASON_CHOICES)
+    details = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='open')
+    admin_notes = models.TextField(blank=True)
+    resolved_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='resolved_safety_reports',
+    )
+
+    class Meta:
+        db_table = 'safety_reports'
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'SafetyReport {self.id} ({self.reason} - {self.status})'
 
 
 class Feedback(BaseModel):
@@ -93,6 +203,11 @@ class Feedback(BaseModel):
         related_name='feedback_given',
     )
     overall_rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    venue_rating = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
         validators=[MinValueValidator(1), MaxValueValidator(5)],
     )
     comment = models.TextField(blank=True)

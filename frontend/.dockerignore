@@ -1,8 +1,10 @@
-node_modules
-.next
-.git
+node_modules/
+.next/
+out/
+.git/
 .gitignore
-README.md
-tests
-vitest.config.mts
-vitest.setup.ts
+.env
+.env.*
+coverage/
+tests/
+*.log

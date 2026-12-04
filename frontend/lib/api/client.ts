@@ -67,10 +67,25 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
       }
 
+      const isPublicCatalogGet =
+        originalRequest.method?.toLowerCase() === "get" &&
+        (originalRequest.url?.startsWith("/mingles/") ||
+          originalRequest.url?.startsWith("/venues/"));
+
       const refreshToken = localStorage.getItem("mingler_refresh_token");
       if (!refreshToken) {
-        // No refresh token available, dispatch logout
+        localStorage.removeItem("mingler_access_token");
+        localStorage.removeItem("mingler_user");
+        localStorage.removeItem("mingler_profile");
+        delete apiClient.defaults.headers.common.Authorization;
         window.dispatchEvent(new Event("mingler:auth:expired"));
+        if (isPublicCatalogGet) {
+          originalRequest._retry = true;
+          if (originalRequest.headers) {
+            delete originalRequest.headers.Authorization;
+          }
+          return apiClient(originalRequest);
+        }
         return Promise.reject(error);
       }
 
@@ -115,7 +130,14 @@ apiClient.interceptors.response.use(
         localStorage.removeItem("mingler_refresh_token");
         localStorage.removeItem("mingler_user");
         localStorage.removeItem("mingler_profile");
+        delete apiClient.defaults.headers.common.Authorization;
         window.dispatchEvent(new Event("mingler:auth:expired"));
+        if (isPublicCatalogGet) {
+          if (originalRequest.headers) {
+            delete originalRequest.headers.Authorization;
+          }
+          return apiClient(originalRequest);
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

@@ -28,6 +28,7 @@ class HasConfirmedAttendance(permissions.BasePermission):
             mingle_id=mingle_id,
             profile__user=request.user,
             status='confirmed',
+            captured_at__isnull=False,
         ).exists()
 
     def has_object_permission(self, request, view, obj) -> bool:
@@ -42,4 +43,5 @@ class HasConfirmedAttendance(permissions.BasePermission):
             mingle=mingle,
             profile__user=request.user,
             status='confirmed',
+            captured_at__isnull=False,
         ).exists()

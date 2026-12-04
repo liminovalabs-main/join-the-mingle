@@ -9,15 +9,14 @@ import { FounderPhoto } from "@/components/about/founder-photo";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "About Us | Mingler — The Physical Social Network",
+  title: "About Us | mingler — The Physical Social Network",
   description:
-    "Discover the story behind Mingler. Built by people who like people, helping Londoners meet naturally over shared food, drinks, and creative experiences in real life.",
+    "Discover the story behind mingler. Built by people who like people, helping Londoners meet naturally over shared food, drinks, and creative experiences in real life.",
 };
 
 export default function AboutPage() {
   return (
     <div className="relative overflow-hidden bg-[#FBF8F3]">
-      {/* Ambient background blur circles matching Base44 */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -left-24 -top-16 h-72 w-72 rounded-full bg-[#C9D0C3]/40 blur-3xl" />
         <div className="absolute -right-20 top-40 h-80 w-80 rounded-full bg-[#FADBD8]/50 blur-3xl" />
@@ -26,12 +25,20 @@ export default function AboutPage() {
 
       <AboutLifestyleImage />
 
-      <div className="relative mx-auto max-w-6xl px-5 pt-8 pb-16 md:pt-10 md:pb-24">
-        <div className="space-y-14 md:space-y-20">
+      <div className="relative mx-auto max-w-6xl px-5 pt-12 pb-16 md:pt-16 md:pb-24">
+        <div className="space-y-16 md:space-y-24">
+          {/* Brief §8: Founder story placed first in balanced editorial split */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+            <div className="lg:col-span-7">
+              <WhoWeAre />
+            </div>
+            <div className="lg:col-span-5 lg:sticky lg:top-28 flex justify-start lg:justify-end">
+              <FounderPhoto />
+            </div>
+          </div>
+
           <WhyItMatters />
           <ConnectionMetrics />
-          <WhoWeAre />
-          <FounderPhoto />
         </div>
 
         <div className="mt-14">

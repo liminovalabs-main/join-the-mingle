@@ -1,0 +1,232 @@
+"use client";
+
+import * as React from "react";
+import { Loader2, Save, X } from "lucide-react";
+import { toast } from "sonner";
+import { AdminVenueItem } from "@/types/admin";
+import { createAdminVenue, updateAdminVenue } from "@/lib/api/admin";
+import { extractErrorMessage } from "@/lib/api/client";
+import { Button } from "@/components/ui/button";
+
+interface VenueEditorDrawerProps {
+  open: boolean;
+  venue: AdminVenueItem | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export function VenueEditorDrawer({
+  open,
+  venue,
+  onClose,
+  onSaved,
+}: VenueEditorDrawerProps) {
+  const isEdit = Boolean(venue);
+  const [saving, setSaving] = React.useState(false);
+  const [form, setForm] = React.useState({
+    name: "",
+    category: "Wine Bar",
+    area: "Soho",
+    address: "",
+    postcode: "",
+    commission_rate: "10.0",
+    status: "approved",
+    description: "",
+  });
+
+  React.useEffect(() => {
+    if (!open) return;
+    if (venue) {
+      setForm({
+        name: venue.name || "",
+        category: venue.category || "Wine Bar",
+        area: venue.area || "",
+        address: venue.address || "",
+        postcode: venue.postcode || "",
+        commission_rate: String(venue.commission_rate ?? 10),
+        status: venue.status || "approved",
+        description: venue.description || "",
+      });
+    } else {
+      setForm({
+        name: "",
+        category: "Wine Bar",
+        area: "Soho",
+        address: "",
+        postcode: "",
+        commission_rate: "10.0",
+        status: "approved",
+        description: "",
+      });
+    }
+  }, [open, venue]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) {
+      toast.error("Venue name is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        commission_rate: Number(form.commission_rate),
+      };
+      if (isEdit && venue) {
+        await updateAdminVenue(venue.id, payload);
+        toast.success(`Updated partner venue "${form.name}"`);
+      } else {
+        await createAdminVenue(payload);
+        toast.success(`Created partner venue "${form.name}"`);
+      }
+      onSaved();
+      onClose();
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-brand-navy/45 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEdit ? "Edit Partner Venue" : "Add Partner Venue"}
+    >
+      <div className="w-full max-w-lg bg-[#FBF8F3] h-full flex flex-col shadow-2xl border-l border-brand-navy/15 text-left">
+        <div className="bg-brand-navy text-brand-ivory px-6 py-4 flex items-center justify-between shrink-0">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-coral">
+              Partner Venue Registry
+            </p>
+            <h2 className="font-heading text-lg font-extrabold">
+              {isEdit ? `Edit: ${venue?.name}` : "Add Partner Venue"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close venue editor"
+            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-3.5">
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-brand-navy">Venue Name *</span>
+              <input
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Category</span>
+                <input
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">London Area</span>
+                <input
+                  value={form.area}
+                  onChange={(e) => setForm({ ...form, area: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <label className="col-span-2 block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Street Address</span>
+                <input
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Postcode</span>
+                <input
+                  value={form.postcode}
+                  onChange={(e) => setForm({ ...form, postcode: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Commission Rate (%)
+                </span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={50}
+                  value={form.commission_rate}
+                  onChange={(e) => setForm({ ...form, commission_rate: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">Status</span>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40 uppercase font-semibold"
+                >
+                  <option value="approved">Approved</option>
+                  <option value="pending">Pending</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </label>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-brand-navy">Description</span>
+              <textarea
+                rows={4}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="w-full rounded-xl border border-border p-3 text-xs bg-[#FBF8F3]/40"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-xl text-xs">
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold px-5"
+            >
+              {saving ? (
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5 mr-1.5" />
+              )}
+              {isEdit ? "Save Venue" : "Create Venue"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

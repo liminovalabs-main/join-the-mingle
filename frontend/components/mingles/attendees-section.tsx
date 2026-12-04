@@ -48,7 +48,7 @@ export function AttendeesSection({
           ? "No one has joined yet. Take the first spot!"
           : isVisitor
           ? `${count} ${peopleText} already attending.`
-          : `${count} ${peopleText} attending &mdash; see who is coming to this mingle.`}
+          : `${count} ${peopleText} attending — see who is coming to this mingle.`}
       </p>
 
       {/* Visitor Account Prompt Banner */}

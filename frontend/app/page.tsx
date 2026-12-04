@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, ShieldCheck, Gift } from "lucide-react";
 import { MingleCard } from "@/components/mingles/mingle-card";
 import { useAuth } from "@/hooks/use-auth";
 import { getMingles } from "@/lib/api/mingles";
@@ -70,15 +70,75 @@ export default function Home() {
               href="/browse"
               className="group inline-flex items-center justify-center gap-2 rounded-full bg-brand-coral px-8 py-4 font-semibold text-white transition-all hover:bg-brand-coral/90 shadow-lg shadow-brand-coral/25 active:scale-95 cursor-pointer"
             >
-              <span>Find your mingle</span>
+              <span>Browse mingles</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
             <Link
               href="/how-it-works"
-              className="inline-flex items-center justify-center rounded-full border border-brand-ivory/25 px-8 py-4 font-semibold text-brand-ivory transition-colors hover:bg-brand-ivory/10 cursor-pointer"
+              className="inline-flex items-center justify-center rounded-full border border-brand-ivory/25 bg-brand-navy/40 backdrop-blur-xs px-8 py-4 font-semibold text-brand-ivory transition-colors hover:bg-brand-ivory/15 cursor-pointer"
             >
               How it works
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Brief §2: Immediate Safety Reassurance & Bring-Friends Referral Band before Browsing */}
+      <section className="border-b border-border/60 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-8 md:py-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-7 rounded-3xl border border-brand-navy/10 bg-[#FBF8F3] p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 rounded-2xl bg-brand-navy text-brand-ivory flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-brand-coral" />
+                </div>
+                <div>
+                  <h2 className="font-heading text-lg sm:text-xl font-extrabold text-brand-navy">
+                    Great experiences. Genuine people. Greater peace of mind.
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-brand-navy/75">
+                    Meeting new people should feel exciting. That&rsquo;s why every mingler completes a
+                    secure, one-time identity verification, powered by Stripe, before attending their
+                    first mingle.
+                  </p>
+                </div>
+              </div>
+              <div className="pl-15">
+                <Link
+                  href="/safety"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-brand-navy hover:text-brand-coral transition-colors"
+                >
+                  <span>Our Community &amp; Safety</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-3xl border border-brand-coral/25 bg-gradient-to-br from-brand-coral/10 via-white to-brand-ivory/60 p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-brand-coral text-white flex items-center justify-center shrink-0 shadow-sm shadow-brand-coral/25">
+                  <Gift className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-heading text-lg sm:text-xl font-extrabold text-brand-navy">
+                    Bring friends. Mingle for less.
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-brand-navy/75">
+                    Bring one friend and earn <strong>10% off</strong>, or bring two or more and earn{" "}
+                    <strong>15% off</strong> a future mingle. Available on selected experiences.
+                  </p>
+                </div>
+              </div>
+              <div className="pl-14">
+                <Link
+                  href="/browse"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-brand-coral hover:underline"
+                >
+                  <span>Explore eligible mingles</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -253,7 +313,7 @@ export default function Home() {
                   Show up & mingle
                 </h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Intimate tables of 6–10. Come solo or bring friends &mdash; everyone is here to connect.
+                  Small groups of 6–10. Come solo or bring friends &mdash; everyone is here to connect.
                 </p>
               </div>
             </div>

@@ -29,7 +29,7 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
     it("renders the lifestyle header with the core connection statement", () => {
       render(<AboutPage />);
       expect(
-        screen.getByText(/Real connection leads to a happier, healthier life/i)
+        screen.getByText(/Real London experiences, designed for genuine conversation/i)
       ).toBeInTheDocument();
     });
 
@@ -59,10 +59,9 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
       expect(screen.getByText(/Meriam & KJ/i)).toBeInTheDocument();
     });
 
-    it("renders the founder photograph with appropriate alt text", () => {
+    it("renders the founder editorial card", () => {
       render(<AboutPage />);
-      const founderImg = screen.getByAltText(/Meriam and KJ, founders of Mingler/i);
-      expect(founderImg).toBeInTheDocument();
+      expect(screen.getByText(/Founders of mingler/i)).toBeInTheDocument();
     });
 
     it("renders the primary CTA button leading to /browse", () => {
@@ -97,9 +96,9 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
       expect(screen.getAllByText(/Mingle again/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    it("renders the Mingler guarantee section covering safety and privacy", () => {
+    it("renders the mingler standard section covering safety and privacy", () => {
       render(<HowItWorksPage />);
-      expect(screen.getByText(/The Mingler Guarantee/i)).toBeInTheDocument();
+      expect(screen.getByText(/The mingler standard/i)).toBeInTheDocument();
       expect(screen.getByText(/Curated London Venues/i)).toBeInTheDocument();
       expect(screen.getByText(/Privacy & Data Protection/i)).toBeInTheDocument();
       expect(screen.getByText(/100% Refund Safeguard/i)).toBeInTheDocument();
@@ -160,17 +159,17 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
       expect(handleSelect).toHaveBeenCalledWith("cocktails");
     });
 
-    it("renders VenuePartnerCta with link to /venue/register", () => {
+    it("renders VenuePartnerCta with link to /partner", () => {
       render(<VenuePartnerCta />);
       expect(
         screen.getByText(/Host Mingler Experiences at Your Venue/i)
       ).toBeInTheDocument();
 
-      const registerLink = screen.getByRole("link", {
-        name: /Register Your Venue/i,
+      const partnerLink = screen.getByRole("link", {
+        name: /Partner With Us/i,
       });
-      expect(registerLink).toBeInTheDocument();
-      expect(registerLink).toHaveAttribute("href", "/venue/register");
+      expect(partnerLink).toBeInTheDocument();
+      expect(partnerLink).toHaveAttribute("href", "/partner");
     });
   });
 });

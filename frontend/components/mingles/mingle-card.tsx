@@ -63,11 +63,18 @@ export function MingleCard({ mingle, attendees = [], isVisitor = false }: Mingle
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/25" />
 
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 z-10">
-          <span className="rounded-full bg-brand-navy/85 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-ivory backdrop-blur">
-            {mingle.experience_type_display || mingle.experience_type}
-          </span>
-          <span className="rounded-full bg-brand-coral px-3 py-1.5 text-sm font-bold text-white shadow-sm">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-4 z-10">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-brand-navy/85 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-ivory backdrop-blur">
+              {mingle.experience_type_display || mingle.experience_type}
+            </span>
+            {mingle.is_curated && (
+              <span className="rounded-full bg-amber-500 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white shadow-sm">
+                mingler Curates
+              </span>
+            )}
+          </div>
+          <span className="rounded-full bg-brand-coral px-3 py-1.5 text-sm font-bold text-white shadow-sm shrink-0">
             £{priceDisplay}
           </span>
         </div>
@@ -99,12 +106,15 @@ export function MingleCard({ mingle, attendees = [], isVisitor = false }: Mingle
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-blue" />
             <span className="truncate max-w-[140px] sm:max-w-[180px] md:max-w-none">
-              {mingle.venue?.name || "London"}, {mingle.venue?.area || "Central"}
+              {mingle.venue
+                ? `${mingle.venue.name}, ${mingle.venue.area}`
+                : mingle.approximate_area || "London"}
             </span>
           </span>
           <span className="text-brand-stone">•</span>
           <span className="shrink-0">
-            {formatCardDate(mingle.event_date)} · {formatCardTime(mingle.start_time)}
+            {formatCardDate(mingle.event_date)}
+            {mingle.start_time ? ` · ${formatCardTime(mingle.start_time)}` : ""}
           </span>
         </div>
 

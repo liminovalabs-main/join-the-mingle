@@ -1,7 +1,14 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.interactions.models import Connection, Feedback, MingleSelection, VenueReview
+from apps.interactions.models import (
+    Connection,
+    Feedback,
+    FriendRequest,
+    MingleSelection,
+    SafetyReport,
+    VenueReview,
+)
 from apps.users.serializers import PublicProfileSerializer
 
 
@@ -15,6 +22,7 @@ class FeedbackSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'overall_rating',
+            'venue_rating',
             'comment',
             'author_name',
             'created_at',
@@ -24,6 +32,11 @@ class FeedbackSerializer(serializers.ModelSerializer):
     def validate_overall_rating(self, value):
         if not (1 <= value <= 5):
             raise serializers.ValidationError("Rating must be an integer between 1 and 5.")
+        return value
+
+    def validate_venue_rating(self, value):
+        if value is not None and not (1 <= value <= 5):
+            raise serializers.ValidationError("Venue rating must be an integer between 1 and 5.")
         return value
 
 
@@ -91,3 +104,24 @@ class ConnectionSerializer(serializers.ModelSerializer):
             other_profile = obj.profile_a
 
         return PublicProfileSerializer(other_profile, context=self.context).data
+
+
+class FriendRequestSerializer(serializers.ModelSerializer):
+    """Serializer for member friend requests."""
+
+    sender = PublicProfileSerializer(read_only=True)
+    receiver = PublicProfileSerializer(read_only=True)
+
+    class Meta:
+        model = FriendRequest
+        fields = ['id', 'sender', 'receiver', 'status', 'created_at', 'updated_at']
+        read_only_fields = fields
+
+
+class SafetyReportSerializer(serializers.ModelSerializer):
+    """Serializer for submitting a member safety report."""
+
+    class Meta:
+        model = SafetyReport
+        fields = ['id', 'reported_profile', 'mingle', 'reason', 'details', 'status', 'created_at']
+        read_only_fields = ['id', 'status', 'created_at']

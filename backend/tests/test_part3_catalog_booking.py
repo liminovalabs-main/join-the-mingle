@@ -221,7 +221,7 @@ class TestPart3MinglesCatalog:
         # Public / non-staff user
         res_public = auth_client.get(f'/api/v1/mingles/{sample_mingle.id}/')
         assert res_public.status_code == status.HTTP_200_OK
-        assert res_public.data['curator_notes'] == ''
+        assert res_public.data.get('curator_notes', '') == ''
 
         # Admin user
         admin_refresh = RefreshToken.for_user(admin_user)
@@ -254,6 +254,7 @@ class TestPart3DynamicRosterAndGDPR:
             unit_price=sample_mingle.ticket_price,
             total_amount=sample_mingle.ticket_price * 2,
             status='confirmed',
+            captured_at=timezone.now(),
         )
         Booking.objects.create(
             mingle=sample_mingle,
@@ -262,6 +263,7 @@ class TestPart3DynamicRosterAndGDPR:
             unit_price=sample_mingle.ticket_price,
             total_amount=sample_mingle.ticket_price,
             status='confirmed',
+            captured_at=timezone.now(),
         )
 
         # Create a pending booking for another user (should NOT appear in attendee list)
@@ -275,6 +277,7 @@ class TestPart3DynamicRosterAndGDPR:
             status='pending',
         )
 
+        api_client.force_authenticate(user=member_user)
         url = f'/api/v1/mingles/{sample_mingle.id}/attendees/'
         res = api_client.get(url)
 
@@ -395,14 +398,15 @@ class TestPart3BookingEngine:
 
     def test_capacity_overflow_rejected(self, auth_client, sample_mingle, second_member):
         """Attempting to book more seats than available capacity is rejected."""
-        # Reserve 9 out of 10 seats (5 + 4 places to respect <= 5 constraint)
+        # Reserve 9 out of 10 seats (4 + 4 + 1 places to respect <= 4 constraint)
         extra_user = User.objects.create_user(email='extra_cap@example.com', password='Password123!')
+        extra_user_2 = User.objects.create_user(email='extra_cap2@example.com', password='Password123!')
         Booking.objects.create(
             mingle=sample_mingle,
             profile=second_member.profile,
-            places_booked=5,
+            places_booked=4,
             unit_price=sample_mingle.ticket_price,
-            total_amount=sample_mingle.ticket_price * 5,
+            total_amount=sample_mingle.ticket_price * 4,
             status='confirmed',
         )
         Booking.objects.create(
@@ -411,6 +415,14 @@ class TestPart3BookingEngine:
             places_booked=4,
             unit_price=sample_mingle.ticket_price,
             total_amount=sample_mingle.ticket_price * 4,
+            status='confirmed',
+        )
+        Booking.objects.create(
+            mingle=sample_mingle,
+            profile=extra_user_2.profile,
+            places_booked=1,
+            unit_price=sample_mingle.ticket_price,
+            total_amount=sample_mingle.ticket_price,
             status='confirmed',
         )
 
@@ -424,22 +436,31 @@ class TestPart3BookingEngine:
 
     def test_sold_out_rejection(self, auth_client, sample_mingle, second_member):
         """Attempting to book a completely full event is rejected."""
-        # Reserve 10 seats (5 + 5 places to respect <= 5 constraint)
+        # Reserve 10 seats (4 + 4 + 2 places to respect <= 4 constraint)
         extra_user = User.objects.create_user(email='extra_soldout@example.com', password='Password123!')
+        extra_user_2 = User.objects.create_user(email='extra_soldout2@example.com', password='Password123!')
         Booking.objects.create(
             mingle=sample_mingle,
             profile=second_member.profile,
-            places_booked=5,
+            places_booked=4,
             unit_price=sample_mingle.ticket_price,
-            total_amount=sample_mingle.ticket_price * 5,
+            total_amount=sample_mingle.ticket_price * 4,
             status='confirmed',
         )
         Booking.objects.create(
             mingle=sample_mingle,
             profile=extra_user.profile,
-            places_booked=5,
+            places_booked=4,
             unit_price=sample_mingle.ticket_price,
-            total_amount=sample_mingle.ticket_price * 5,
+            total_amount=sample_mingle.ticket_price * 4,
+            status='confirmed',
+        )
+        Booking.objects.create(
+            mingle=sample_mingle,
+            profile=extra_user_2.profile,
+            places_booked=2,
+            unit_price=sample_mingle.ticket_price,
+            total_amount=sample_mingle.ticket_price * 2,
             status='confirmed',
         )
 

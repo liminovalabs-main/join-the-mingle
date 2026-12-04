@@ -29,21 +29,34 @@ export interface Mingle {
   experience_type: ExperienceType;
   experience_type_display: string;
   event_date: string; // YYYY-MM-DD
-  start_time: string; // HH:MM:SS
+  start_time?: string; // HH:MM:SS (omitted in Public tier)
   duration_minutes: number;
+  approximate_area?: string;
   ticket_price: string;
+  booking_fee_enabled?: boolean;
+  booking_fee_per_place?: string;
+  total_price?: string;
+  is_curated?: boolean;
+  referral_earn_enabled?: boolean;
+  referral_redeem_enabled?: boolean;
   capacity: number;
   hero_image: string | null;
   status: "draft" | "submitted" | "changes_requested" | "approved" | "published" | "completed" | "cancelled";
-  venue: MingleVenueSummary;
+  venue?: MingleVenueSummary; // omitted in Public tier
   spots_remaining: number;
   is_sold_out: boolean;
   confirmed_attendees_count: number;
+  held_count?: number;
   preview_attendees?: PublicProfile[];
+  user_waitlisted?: boolean;
   age_min?: number;
   age_max?: number;
   curator_notes?: string;
   cancellation_cutoff_hours?: number;
+  arrival_instructions?: string;
+  meeting_point?: string;
+  contact_name?: string;
+  contact_phone?: string;
   created_at: string;
   updated_at?: string;
 }
@@ -67,6 +80,8 @@ export interface MingleFilterParams {
   page_size?: number;
   upcoming_only?: boolean;
   include_past?: boolean;
+  is_curated?: boolean;
+  venue?: string;
 }
 
 export interface MingleAttendeesResponse {

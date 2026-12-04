@@ -5,10 +5,22 @@
 
 export type UserRole = "member" | "venue_manager" | "admin";
 
+export type AccountStatus = "active" | "suspended" | "blocked" | "removed";
+
+export type IdentityStatus =
+  | "unverified"
+  | "pending"
+  | "verified"
+  | "dob_mismatch_retry"
+  | "pending_admin_review"
+  | "failed"
+  | "failed_underage";
+
 export interface User {
   id: string;
   email: string;
   role: UserRole;
+  account_status?: AccountStatus;
   is_active: boolean;
   is_email_verified: boolean;
 }
@@ -26,8 +38,8 @@ export interface PublicProfile {
   id: string;
   display_name: string;
   photo?: string;
-  gender?: "Male" | "Female" | "Prefer not to say" | "";
-  relationship_status?: "Single" | "Married" | "It's complicated" | "";
+  gender?: "Male" | "Female" | "Non-binary" | "Prefer not to say" | "";
+  relationship_status?: "Single" | "In a relationship" | "Married" | "Prefer not to say" | "" | null;
   age_group?: string;
   bio?: string;
   interests?: string[];
@@ -41,9 +53,24 @@ export interface PublicProfile {
 export interface PrivateProfile extends PublicProfile {
   email: string;
   role: UserRole;
+  account_status?: AccountStatus;
   is_email_verified: boolean;
+  legal_first_name?: string;
+  legal_last_name?: string;
+  share_relationship_status?: boolean;
   date_of_birth?: string; // YYYY-MM-DD (UK GDPR Private)
   is_age_verified: boolean;
+  identity_status?: IdentityStatus;
+  dob_mismatch_count?: number;
+  name_discrepancy_flagged?: boolean;
+  name_discrepancy_note?: string;
+  mobile_number?: string;
+  mobile_verified_at?: string | null;
+  referral_code?: string | null;
+  terms_accepted_at?: string | null;
+  privacy_accepted_at?: string | null;
+  share_bookings_default?: boolean;
+  marketing_consent?: boolean;
   sound_enabled: boolean;
   notifications_enabled: boolean;
   created_at: string;

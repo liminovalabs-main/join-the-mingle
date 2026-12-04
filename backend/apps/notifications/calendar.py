@@ -45,6 +45,9 @@ class CalendarService:
             f"We look forward to hosting you!"
         )
 
+        attendee_name = booking.profile.display_name if booking.profile else "Mingler Guest"
+        attendee_email = booking.profile.user.email if booking.profile else (booking.invited_email or "guest@mingler.co.uk")
+
         ics_lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
@@ -62,7 +65,7 @@ class CalendarService:
             "STATUS:CONFIRMED",
             "SEQUENCE:0",
             f"ORGANIZER;CN=Mingler London:mailto:hello@mingler.co.uk",
-            f"ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN={booking.profile.display_name}:mailto:{booking.profile.user.email}",
+            f"ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN={attendee_name}:mailto:{attendee_email}",
             "BEGIN:VALARM",
             "TRIGGER:-PT2H",
             "ACTION:DISPLAY",

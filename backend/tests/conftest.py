@@ -1,9 +1,18 @@
 """Pytest fixtures for Project Mingler backend testing."""
 import pytest
+from django.core.cache import cache
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.users.models import User, Profile
+
+
+@pytest.fixture(autouse=True)
+def clear_cache_between_tests():
+    """Clear Django cache before and after every test to isolate throttle counters."""
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture

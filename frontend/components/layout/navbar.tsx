@@ -7,6 +7,7 @@ import { Menu, X, User as UserIcon, LogOut, Shield, Building2 } from "lucide-rea
 import { MinglerLogo } from "@/components/brand/mingler-logo";
 import { useAuth } from "@/context/auth-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { cn } from "@/lib/utils";
 
 interface NavLink {
@@ -26,7 +27,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   const navLinkClass =
-    "text-xs font-bold uppercase tracking-[0.16em] text-brand-ivory/70 hover:text-brand-ivory transition-colors";
+    "whitespace-nowrap text-xs font-bold uppercase tracking-[0.14em] text-brand-ivory/70 hover:text-brand-ivory transition-colors";
 
   const getInitials = (name?: string) => {
     if (!name) return "M";
@@ -57,7 +58,7 @@ export function Navbar() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <div className="hidden items-center gap-8 md:flex">
+        <div className="hidden items-center gap-4 lg:gap-7 md:flex">
           {PUBLIC_LINKS.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -73,17 +74,17 @@ export function Navbar() {
 
           {/* Authentication State */}
           {!isMounted || isLoading ? (
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 lg:gap-4">
               <div className="h-8 w-24 rounded-full bg-brand-ivory/10 animate-pulse" />
             </div>
           ) : isAuthenticated ? (
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 lg:gap-4">
               {user?.role === "admin" && (
                 <Link
                   href="/admin"
-                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-950/40 border border-emerald-500/30 px-3 py-1.5 rounded-full"
+                  className="whitespace-nowrap flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-950/40 border border-emerald-500/30 px-3 py-1.5 rounded-full"
                 >
-                  <Shield className="w-3.5 h-3.5" />
+                  <Shield className="w-3.5 h-3.5 shrink-0" />
                   <span>Admin</span>
                 </Link>
               )}
@@ -91,18 +92,20 @@ export function Navbar() {
               {(user?.role === "venue_manager" || user?.role === "admin") && (
                 <Link
                   href="/venue/dashboard"
-                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-ivory/80 hover:text-brand-coral transition-colors"
+                  className="whitespace-nowrap flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-brand-ivory/80 hover:text-brand-coral transition-colors"
                 >
-                  <Building2 className="w-3.5 h-3.5" />
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
                   <span>Venue Hub</span>
                 </Link>
               )}
 
+              <NotificationBell />
+
               <Link
                 href="/my-mingler"
-                className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-ivory hover:text-brand-coral transition-colors"
+                className="whitespace-nowrap flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-ivory hover:text-brand-coral transition-colors"
               >
-                <Avatar className="h-8 w-8 border-brand-ivory/30">
+                <Avatar className="h-8 w-8 border-brand-ivory/30 shrink-0">
                   {profile?.photo && (
                     <AvatarImage
                       src={profile.photo}
@@ -119,18 +122,18 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => logout()}
-                className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-ivory/60 hover:text-brand-coral transition-colors cursor-pointer"
+                className="whitespace-nowrap flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-brand-ivory/60 hover:text-brand-coral transition-colors cursor-pointer"
                 title="Log out"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
                 <span>Log out</span>
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-6">
+            <div className="flex items-center gap-4 lg:gap-6">
               <Link
-                href="/venue/register"
-                className="hidden lg:inline-flex text-xs font-bold uppercase tracking-[0.16em] text-brand-ivory/60 hover:text-brand-ivory transition-colors"
+                href="/partner"
+                className="whitespace-nowrap hidden lg:inline-flex text-xs font-bold uppercase tracking-[0.14em] text-brand-ivory/60 hover:text-brand-ivory transition-colors"
               >
                 Partner With Us
               </Link>
@@ -144,7 +147,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => openModal("register")}
-                className="rounded-full bg-brand-coral px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white transition-all hover:bg-brand-coral/90 shadow-md shadow-brand-coral/25 active:scale-95 cursor-pointer"
+                className="whitespace-nowrap rounded-full bg-brand-coral px-5 lg:px-6 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white transition-all hover:bg-brand-coral/90 shadow-md shadow-brand-coral/25 active:scale-95 cursor-pointer"
               >
                 Join Mingler
               </button>
@@ -223,7 +226,7 @@ export function Navbar() {
             ) : (
               <>
                 <Link
-                  href="/venue/register"
+                  href="/partner"
                   onClick={() => setMobileMenuOpen(false)}
                   className="block px-3 py-2 text-sm font-bold uppercase tracking-[0.16em] text-brand-ivory/80 hover:text-brand-ivory"
                 >

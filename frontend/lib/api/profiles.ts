@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api/client";
-import { PublicProfile } from "@/types/auth";
+import { PrivateProfile, PublicProfile } from "@/types/auth";
 
 export interface AttendingMingleSummary {
   id: string;
@@ -21,6 +21,35 @@ export interface PublicProfileDetailResponse {
 export interface PublicProfilesBatchResponse {
   success: boolean;
   profiles: PublicProfile[];
+}
+
+export interface UpdateMyProfilePayload {
+  display_name?: string;
+  legal_first_name?: string;
+  legal_last_name?: string;
+  gender?: string;
+  relationship_status?: string;
+  share_relationship_status?: boolean;
+  date_of_birth?: string;
+  mobile_number?: string;
+  share_bookings_default?: boolean;
+  marketing_consent?: boolean;
+  bio?: string;
+  interests?: string[];
+  instagram_handle?: string;
+  linkedin_url?: string;
+  sound_enabled?: boolean;
+  notifications_enabled?: boolean;
+}
+
+export async function updateMyProfile(
+  payload: UpdateMyProfilePayload
+): Promise<{ success: boolean; profile: PrivateProfile }> {
+  const response = await apiClient.patch<{ success: boolean; profile: PrivateProfile }>(
+    "/profiles/me/",
+    payload
+  );
+  return response.data;
 }
 
 /**

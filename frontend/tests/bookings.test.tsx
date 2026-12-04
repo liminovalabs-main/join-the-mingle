@@ -28,7 +28,7 @@ const mockBookings: Booking[] = [
       description: "An evening of artisanal dining in East London.",
       experience_type: "dinner",
       experience_type_display: "Dinner Party",
-      event_date: "2026-11-25",
+      event_date: "2027-06-25",
       start_time: "19:30:00",
       duration_minutes: 150,
       ticket_price: "55.00",

@@ -266,7 +266,18 @@ class MyProfileView(generics.RetrieveUpdateAPIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_object(self):
-        return self.request.user.profile
+        import secrets
+        from apps.users.models import Profile
+
+        profile = Profile.objects.select_related('user').get(user=self.request.user)
+        if not profile.referral_code:
+            for _ in range(5):
+                candidate = f"MING-{secrets.token_hex(4).upper()}"
+                if not Profile.objects.filter(referral_code=candidate).exists():
+                    profile.referral_code = candidate
+                    profile.save(update_fields=['referral_code'])
+                    break
+        return profile
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -274,15 +285,7 @@ class MyProfileView(generics.RetrieveUpdateAPIView):
         return Response({'success': True, 'profile': serializer.data})
 
     def perform_update(self, serializer):
-        instance = serializer.save()
-        if instance.date_of_birth and not instance.is_age_verified:
-            from datetime import date
-            today = date.today()
-            dob = instance.date_of_birth
-            age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
-            if age >= 18:
-                instance.is_age_verified = True
-                instance.save(update_fields=['is_age_verified'])
+        serializer.save()
 
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop('partial', True)
@@ -296,6 +299,112 @@ class MyProfileView(generics.RetrieveUpdateAPIView):
             'message': 'Profile updated successfully.',
             'profile': self.get_serializer(instance).data,
         })
+
+
+class GDPRDataExportView(APIView):
+    """Export the authenticated member's UK GDPR personal data archive as JSON."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.utils import timezone
+        from apps.bookings.models import Booking
+        from apps.interactions.models import Connection, FriendRequest
+        from apps.referrals.models import ReferralReward
+        from apps.users.models import Profile
+
+        profile = Profile.objects.select_related('user').get(user=request.user)
+        bookings = list(
+            Booking.objects.filter(profile=profile)
+            .select_related('mingle')
+            .values(
+                'id',
+                'mingle__title',
+                'mingle__event_date',
+                'places_booked',
+                'total_amount',
+                'status',
+                'created_at',
+            )
+        )
+        connections = list(
+            Connection.objects.filter(models_q := (
+                __import__('django.db.models', fromlist=['Q']).Q(profile_a=profile)
+                | __import__('django.db.models', fromlist=['Q']).Q(profile_b=profile)
+            ), is_disconnected=False).values('id', 'mingle__title', 'share_future_bookings', 'created_at')
+        )
+        friends_count = FriendRequest.objects.filter(
+            __import__('django.db.models', fromlist=['Q']).Q(sender=profile)
+            | __import__('django.db.models', fromlist=['Q']).Q(receiver=profile),
+            status='accepted',
+        ).count()
+        rewards = list(
+            ReferralReward.objects.filter(referrer=profile).values(
+                'id', 'discount_percent', 'status', 'earned_at', 'expires_at'
+            )
+        )
+        return Response(
+            {
+                'success': True,
+                'exported_at': timezone.now().isoformat(),
+                'account': {
+                    'id': str(request.user.id),
+                    'email': request.user.email,
+                    'role': request.user.role,
+                    'created_at': request.user.created_at.isoformat(),
+                },
+                'profile': PrivateProfileSerializer(profile).data,
+                'bookings': bookings,
+                'mutual_connections': connections,
+                'accepted_friends_count': friends_count,
+                'referral_rewards': rewards,
+            }
+        )
+
+
+class GDPRAccountDeleteView(APIView):
+    """Anonymize PII and deactivate the authenticated account under UK GDPR Right to Erasure."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        import uuid
+        from django.utils import timezone
+        from apps.users.models import Profile
+
+        user = request.user
+        profile = Profile.objects.filter(user=user).first()
+        anon_tag = uuid.uuid4().hex[:10]
+
+        if profile:
+            profile.display_name = 'Deleted Member'
+            profile.legal_first_name = ''
+            profile.legal_last_name = ''
+            profile.bio = ''
+            profile.interests = []
+            profile.instagram_handle = ''
+            profile.linkedin_url = ''
+            profile.mobile_number = ''
+            profile.mobile_verified_at = None
+            profile.date_of_birth = None
+            profile.referral_code = None
+            profile.marketing_consent = False
+            profile.notifications_enabled = False
+            profile.save()
+
+        user.email = f"deleted-{anon_tag}@anonymized.mingler.local"
+        user.is_active = False
+        user.account_status = 'deactivated'
+        user.account_status_reason = f"Self-service UK GDPR erasure at {timezone.now().isoformat()}"
+        user.set_unusable_password()
+        user.save()
+
+        return Response(
+            {
+                'success': True,
+                'message': 'Your personal data has been anonymized and your account has been permanently closed.',
+            }
+        )
 
 
 class PublicProfileListView(APIView):
@@ -452,6 +561,12 @@ class SocialLoginView(APIView):
             code=data.get('code'),
             redirect_uri=data.get('redirect_uri'),
             email=data.get('email'),
+            terms_accepted_at=data.get('terms_accepted_at'),
+            privacy_accepted_at=data.get('privacy_accepted_at'),
+            terms_version=data.get('terms_version'),
+            privacy_version=data.get('privacy_version'),
+            marketing_consent=data.get('marketing_consent', False),
+            referral_code=data.get('referral_code'),
         )
 
         refresh = RefreshToken.for_user(user)
@@ -559,4 +674,74 @@ class SocialAccountDisconnectView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class IdentitySessionView(APIView):
+    """Initiate a Stripe Identity VerificationSession with optional checkout draft persistence."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from apps.users.verification_services import StripeIdentityService
+
+        checkout_draft = request.data.get('checkout_draft')
+        return_url = request.data.get('return_url')
+        result = StripeIdentityService.create_verification_session(
+            user=request.user,
+            checkout_draft=checkout_draft,
+            return_url=return_url,
+        )
+        return Response({'success': True, **result}, status=status.HTTP_200_OK)
+
+
+class IdentityStatusView(APIView):
+    """Retrieve and sync the authenticated user's Stripe Identity status and optional draft."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.users.verification_services import StripeIdentityService
+
+        draft_id = request.query_params.get('draft')
+        result = StripeIdentityService.get_status_and_sync(
+            user=request.user,
+            draft_id=draft_id,
+        )
+        return Response({'success': True, **result}, status=status.HTTP_200_OK)
+
+
+class SMSSendOTPView(APIView):
+    """Send a Twilio Verify OTP for first-booking or first-acceptance mobile verification."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'sms_send'
+
+    def post(self, request):
+        from apps.users.verification_services import TwilioSMSService
+
+        result = TwilioSMSService.send_otp(
+            user=request.user,
+            mobile_number=request.data.get('mobile_number', ''),
+            mingle_id=request.data.get('mingle_id'),
+            invite_token=request.data.get('invite_token'),
+            places=int(request.data.get('places', 1) or 1),
+        )
+        return Response({'success': True, **result}, status=status.HTTP_200_OK)
+
+
+class SMSVerifyOTPView(APIView):
+    """Verify a Twilio Verify OTP and return a single-use `sms_verification_token`."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'sms_verify'
+
+    def post(self, request):
+        from apps.users.verification_services import TwilioSMSService
+
+        result = TwilioSMSService.verify_otp(
+            user=request.user,
+            mobile_number=request.data.get('mobile_number', ''),
+            code=request.data.get('code', ''),
+        )
+        return Response({'success': True, **result}, status=status.HTTP_200_OK)
 

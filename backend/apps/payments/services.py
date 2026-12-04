@@ -52,14 +52,44 @@ class StripeService:
 
         # Prices in pence (GBP cents)
         unit_amount_pence = int(booking.unit_price * 100)
-        booking_fee_decimal = getattr(booking, 'booking_fee', Decimal('2.00'))
+        discount_amount = getattr(booking, 'discount_amount', Decimal('0.00')) or Decimal('0.00')
+        discount_pence = int(discount_amount * 100)
+        booking_fee_decimal = getattr(booking, 'booking_fee', Decimal('2.00')) or Decimal('0.00')
         booking_fee_pence = int(booking_fee_decimal * 100)
 
         venue_name = booking.mingle.venue.name if booking.mingle.venue else "London Venue"
         event_date_str = booking.mingle.event_date.strftime('%A, %d %B %Y')
 
-        line_items = [
-            {
+        line_items = []
+        if discount_pence > 0 and booking.places_booked >= 1:
+            discounted_unit_pence = max(0, unit_amount_pence - discount_pence)
+            line_items.append({
+                'price_data': {
+                    'currency': 'gbp',
+                    'unit_amount': discounted_unit_pence,
+                    'product_data': {
+                        'name': f"{booking.mingle.title} (Referral Discount)",
+                        'description': f"1 discounted place @ {venue_name} on {event_date_str}",
+                    },
+                },
+                'quantity': 1,
+            })
+            if booking.places_booked > 1:
+                line_items.append({
+                    'price_data': {
+                        'currency': 'gbp',
+                        'unit_amount': unit_amount_pence,
+                        'product_data': {
+                            'name': booking.mingle.title,
+                            'description': (
+                                f"{booking.places_booked - 1} standard place(s) @ {venue_name} on {event_date_str}"
+                            ),
+                        },
+                    },
+                    'quantity': booking.places_booked - 1,
+                })
+        else:
+            line_items.append({
                 'price_data': {
                     'currency': 'gbp',
                     'unit_amount': unit_amount_pence,
@@ -71,8 +101,7 @@ class StripeService:
                     },
                 },
                 'quantity': booking.places_booked,
-            }
-        ]
+            })
 
         if booking_fee_pence > 0:
             line_items.append({
@@ -87,20 +116,30 @@ class StripeService:
                 'quantity': 1,
             })
 
-        session = stripe.checkout.Session.create(
-            mode='payment',
-            client_reference_id=str(booking.id),
-            customer_email=booking.profile.user.email,
-            line_items=line_items,
-            metadata={
+        use_manual_capture = bool(
+            getattr(booking, 'settlement_mode', 'standard') == 'unified_primary'
+            or booking.child_bookings.exists()
+        )
+        checkout_kwargs: Dict[str, Any] = {
+            'mode': 'payment',
+            'allowed_payment_method_types': ['card'],
+            'client_reference_id': str(booking.id),
+            'customer_email': booking.profile.user.email if booking.profile else booking.invited_email,
+            'line_items': line_items,
+            'metadata': {
                 'booking_id': str(booking.id),
-                'user_id': str(booking.profile.user.id),
+                'user_id': str(booking.profile.user.id) if booking.profile else '',
                 'mingle_id': str(booking.mingle.id),
                 'booking_fee': str(booking_fee_decimal),
+                'manual_capture': '1' if use_manual_capture else '0',
             },
-            success_url=success_url,
-            cancel_url=cancel_url,
-        )
+            'success_url': success_url,
+            'cancel_url': cancel_url,
+        }
+        if use_manual_capture:
+            checkout_kwargs['payment_intent_data'] = {'capture_method': 'manual'}
+
+        session = stripe.checkout.Session.create(**checkout_kwargs)
 
         logger.info(
             "Created Stripe Checkout Session %s for Booking %s (Total £%s)",
@@ -165,3 +204,52 @@ class StripeService:
             'status': refund.status,
             'amount': refunded_decimal,
         }
+
+    @classmethod
+    def _is_mock_mode(cls, intent_id: str = '') -> bool:
+        api_key = getattr(settings, 'STRIPE_SECRET_KEY', '') or ''
+        return (
+            not api_key
+            or api_key.startswith('sk_test_your_')
+            or 'placeholder' in api_key.lower()
+            or (intent_id or '').startswith('pi_mock_')
+        )
+
+    @classmethod
+    def capture_authorized_payment(cls, payment_intent_id: str) -> Dict[str, Any]:
+        """Capture a previously authorized (manual-capture) PaymentIntent."""
+        if cls._is_mock_mode(payment_intent_id):
+            logger.info('Mock capture processed for PaymentIntent %s', payment_intent_id)
+            return {'id': payment_intent_id, 'status': 'succeeded'}
+
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+        intent = stripe.PaymentIntent.capture(payment_intent_id)
+        return {
+            'id': intent.id,
+            'status': intent.status,
+            'amount_received': (
+                (Decimal(intent.amount_received) / Decimal('100'))
+                if getattr(intent, 'amount_received', None) is not None
+                else None
+            ),
+        }
+
+    @classmethod
+    def cancel_authorized_payment(cls, payment_intent_id: str) -> Dict[str, Any]:
+        """Void/cancel an uncaptured PaymentIntent."""
+        if cls._is_mock_mode(payment_intent_id):
+            logger.info('Mock cancel processed for PaymentIntent %s', payment_intent_id)
+            return {'id': payment_intent_id, 'status': 'canceled'}
+
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+        intent = stripe.PaymentIntent.cancel(payment_intent_id)
+        return {'id': intent.id, 'status': intent.status}
+
+    @classmethod
+    def retrieve_payment_intent_status(cls, payment_intent_id: str) -> str:
+        """Retrieve current PaymentIntent status from Stripe."""
+        if cls._is_mock_mode(payment_intent_id):
+            return 'succeeded'
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+        intent = stripe.PaymentIntent.retrieve(payment_intent_id)
+        return getattr(intent, 'status', '')
