@@ -4,7 +4,11 @@ import * as React from "react";
 import { Loader2, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { AdminMingleOperatorItem, AdminVenueItem } from "@/types/admin";
-import { createAdminMingle, updateAdminMingle } from "@/lib/api/admin";
+import {
+  createAdminMingle,
+  getCommissionSettings,
+  updateAdminMingle,
+} from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
 import { AdminImageUploadField } from "@/components/admin/operator/admin-image-upload-field";
 import { Button } from "@/components/ui/button";
@@ -45,6 +49,23 @@ export function MingleEditorDrawer({
   const isEdit = Boolean(mingle);
   const [saving, setSaving] = React.useState(false);
   const [heroImageFile, setHeroImageFile] = React.useState<File | null>(null);
+  const [bookingFee, setBookingFee] = React.useState<string>("2.00");
+
+  React.useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getCommissionSettings()
+      .then((res) => {
+        if (active && res.settings?.booking_fee) {
+          const parsed = Number(res.settings.booking_fee);
+          setBookingFee(Number.isFinite(parsed) ? parsed.toFixed(2) : String(res.settings.booking_fee));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   const [form, setForm] = React.useState({
     title: "",
@@ -437,7 +458,7 @@ export function MingleEditorDrawer({
               {(
                 [
                   ["is_curated", "Curated Mingle (20% Platform Margin)"],
-                  ["booking_fee_enabled", "Charge £1.50 Booking Fee"],
+                  ["booking_fee_enabled", `Charge £${bookingFee} Platform Booking Fee`],
                   ["referral_earn_enabled", "Referral Rewards Earnable"],
                   ["referral_redeem_enabled", "Referral Discounts Redeemable"],
                   ["host_attending", "Mingler Host Attending"],
