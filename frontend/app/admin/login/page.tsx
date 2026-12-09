@@ -43,7 +43,7 @@ export default function AdminLoginPage() {
     <div className="min-h-dvh bg-brand-navy text-brand-ivory flex flex-col justify-between p-6 sm:p-10">
       <div className="flex items-center justify-between max-w-6xl w-full mx-auto">
         <div className="flex items-center gap-3">
-          <MinglerLogo size="text-2xl" />
+          <MinglerLogo useImage heightClass="h-7" />
           <span className="rounded-full bg-brand-coral/20 border border-brand-coral/40 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-coral">
             Admin Console
           </span>

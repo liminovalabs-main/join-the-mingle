@@ -46,7 +46,7 @@ export function IGlyph({
     <span
       aria-hidden="true"
       className="relative inline-block align-baseline"
-      style={{ width: "0.16em", height: "0.72em", marginRight: "0.01em" }}
+      style={{ width: "0.22em", height: "0.78em", marginRight: "0.02em" }}
     >
       <span
         className={`absolute rounded-full ${dotClass}`}
@@ -54,18 +54,18 @@ export function IGlyph({
           left: "50%",
           top: "0",
           transform: "translateX(-50%)",
-          width: "0.2em",
-          height: "0.2em",
+          width: "0.21em",
+          height: "0.21em",
         }}
       />
       <span
-        className={`absolute rounded-full ${stemClass}`}
+        className={`absolute ${stemClass}`}
         style={{
           left: "50%",
           bottom: "0",
           transform: "translateX(-50%)",
-          width: "0.1em",
-          height: "0.44em",
+          width: "0.17em",
+          height: "0.5em",
         }}
       />
     </span>
@@ -99,22 +99,31 @@ export function MinglerWord({
 }
 
 /**
- * The official client plain inverted logo for dark/blue backgrounds.
- * Uses the exact graphic asset provided by the client with authentic proportions.
+ * The official client plain logo graphic.
+ * Uses the exact graphic asset provided by the client with authentic proportions:
+ * - "light": ivory letters + coral dot (for dark navy backgrounds)
+ * - "dark": Deep Navy letters + coral dot (for ivory/light backgrounds)
  */
 export function MinglerPlainLogo({
   className = "",
   heightClass = "h-7 sm:h-8",
+  variant = "light",
   priority = true,
 }: {
   className?: string;
   heightClass?: string;
+  variant?: "light" | "dark";
   priority?: boolean;
 }) {
+  const src =
+    variant === "dark"
+      ? "/images/brand/mingler-logo-dark-transparent.png"
+      : "/images/brand/mingler-logo-transparent.png";
+
   return (
     <div className={`relative inline-flex items-center ${className}`}>
       <Image
-        src="/images/brand/mingler-logo-transparent.png"
+        src={src}
         alt="mingler"
         width={136}
         height={47}
@@ -133,6 +142,8 @@ export function MinglerPlainLogo({
 export function MinglerLogo({
   className = "",
   size = "text-2xl md:text-3xl",
+  heightClass,
+  variant = "light",
   showMark = false,
   useImage = false,
   dotClass = "bg-brand-coral",
@@ -140,13 +151,21 @@ export function MinglerLogo({
 }: {
   className?: string;
   size?: string;
+  heightClass?: string;
+  variant?: "light" | "dark";
   showMark?: boolean;
   useImage?: boolean;
   dotClass?: string;
   stemClass?: string;
 }) {
   if (useImage) {
-    return <MinglerPlainLogo className={className} />;
+    return (
+      <MinglerPlainLogo
+        className={className}
+        heightClass={heightClass}
+        variant={variant}
+      />
+    );
   }
 
   return (

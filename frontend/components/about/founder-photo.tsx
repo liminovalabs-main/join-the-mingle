@@ -2,31 +2,32 @@ import * as React from "react";
 import Image from "next/image";
 
 /**
- * Editorial founder & London experience card for Meriam and KJ.
+ * Editorial founder portrait card for Meriam and KJ (matching the original Base44 About page).
  */
 export function FounderPhoto() {
   return (
     <div className="w-full max-w-sm rounded-[2rem] bg-white p-3.5 shadow-[0_24px_60px_-30px_rgba(16,27,45,0.35)] border border-border/60">
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[1.5rem] bg-brand-navy">
+      <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[1.5rem] bg-brand-navy/5">
         <Image
-          src="/images/mingles/enrica-cooking-class.jpg"
-          alt="Small-group culinary experience in London curated by mingler"
+          src="/images/founders/meriam-kj.jpg"
+          alt="Meriam and KJ, founders of mingler"
           fill
-          className="object-cover opacity-70"
+          className="object-cover object-top"
           sizes="(max-width: 768px) 100vw, 380px"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-brand-navy via-brand-navy/45 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-6 text-left text-brand-ivory">
-          <span className="inline-block rounded-full bg-brand-coral/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white mb-3">
-            London Since Day One
-          </span>
-          <p className="font-heading text-3xl font-black tracking-tight text-brand-ivory">
+      </div>
+      <div className="px-3 pt-4 pb-2 flex items-center justify-between gap-3">
+        <div>
+          <p className="font-heading text-xl font-black tracking-tight text-brand-navy leading-tight">
             M &amp; KJ
           </p>
-          <p className="mt-1 text-xs uppercase tracking-[0.18em] text-brand-ivory/80">
+          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-navy/60">
             Founders of mingler &mdash; London
           </p>
         </div>
+        <span className="shrink-0 rounded-full bg-brand-coral/12 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-coral">
+          Since Day One
+        </span>
       </div>
     </div>
   );

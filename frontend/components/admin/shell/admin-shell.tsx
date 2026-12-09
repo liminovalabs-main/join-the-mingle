@@ -288,7 +288,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center justify-between gap-2 px-4 h-16 border-b border-brand-ivory/10">
           {!collapsed && (
             <Link href="/admin" className="flex items-center gap-2 min-w-0">
-              <MinglerLogo size="text-xl" />
+              <MinglerLogo useImage heightClass="h-6" />
               <span className="rounded-md bg-brand-coral/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-widest text-brand-coral shrink-0">
                 Admin
               </span>
@@ -367,7 +367,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-col h-full">
           <div className="flex items-center justify-between px-4 h-16 border-b border-brand-ivory/10">
             <div className="flex items-center gap-2">
-              <MinglerLogo size="text-xl" />
+              <MinglerLogo useImage heightClass="h-6" />
               <span className="rounded-md bg-brand-coral/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-widest text-brand-coral">
                 Admin
               </span>

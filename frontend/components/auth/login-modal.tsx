@@ -37,7 +37,7 @@ function LoginForm({ initialEmail }: { initialEmail: string }) {
     <>
       <DialogHeader className="text-center sm:text-center space-y-1">
         <div className="flex justify-center mb-0.5">
-          <MinglerLogo size="text-2xl" />
+          <MinglerLogo useImage heightClass="h-7" />
         </div>
         <DialogTitle className="text-xl font-heading font-black tracking-tight text-brand-ivory">
           Welcome back

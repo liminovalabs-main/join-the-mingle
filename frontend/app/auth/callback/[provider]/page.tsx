@@ -65,7 +65,7 @@ function CallbackContent() {
   return (
     <div className="w-full max-w-md mx-auto p-8 rounded-3xl bg-brand-navy/90 border border-brand-ivory/15 shadow-2xl backdrop-blur-md text-center text-brand-ivory">
       <div className="flex justify-center mb-6">
-        <MinglerLogo size="text-3xl" />
+        <MinglerLogo useImage heightClass="h-8" />
       </div>
 
       {status === "processing" && (

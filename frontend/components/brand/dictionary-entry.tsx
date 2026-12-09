@@ -1,5 +1,5 @@
 import * as React from "react";
-import { MinglerWord } from "@/components/brand/mingler-logo";
+import { MinglerPlainLogo, MinglerWord } from "@/components/brand/mingler-logo";
 
 interface DictionaryEntryProps {
   word?: string;
@@ -11,7 +11,8 @@ interface DictionaryEntryProps {
 
 /**
  * An editorial dictionary definition — a signature Base44 brand device.
- * Used as quiet editorial moments between major sections.
+ * Uses the exact official Mingler brand logo asset when rendering "mingler"
+ * so brand identity is 100% consistent with the navbar wordmark.
  */
 export function DictionaryEntry({
   word = "mingler",
@@ -20,12 +21,25 @@ export function DictionaryEntry({
   definition = "A person who thrives on real conversations in real rooms. Someone choosing physical tables and shared experiences over digital screens.",
   className = "",
 }: DictionaryEntryProps) {
+  const isBrandWord = word.trim().toLowerCase() === "mingler";
+
   return (
     <div className={`max-w-xl ${className}`}>
       <h3 className="font-heading font-black lowercase text-brand-navy text-4xl sm:text-5xl md:text-6xl tracking-tight leading-none">
-        <MinglerWord dotClass="bg-brand-coral" stemClass="bg-brand-navy">
-          {word}
-        </MinglerWord>
+        {isBrandWord ? (
+          <>
+            <MinglerPlainLogo
+              variant="dark"
+              heightClass="h-11 sm:h-14 md:h-16"
+              priority={false}
+            />
+            <span className="sr-only">{word}</span>
+          </>
+        ) : (
+          <MinglerWord dotClass="bg-brand-coral" stemClass="bg-brand-navy">
+            {word}
+          </MinglerWord>
+        )}
       </h3>
       <p className="mt-4 font-serif italic text-brand-navy/70 text-base md:text-lg tracking-wide">
         <span className="mr-2.5">{phonetic}</span>
