@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ShieldCheck, UserCheck, Lock, Flag } from "lucide-react";
 
 export const metadata = {
-  title: "Safety & Community Standards — mingler",
+  title: "Safety & Community Standards | mingler",
   description: "How mingler protects every member with ID verification, vetted London venues, and discreet safety controls.",
 };
 

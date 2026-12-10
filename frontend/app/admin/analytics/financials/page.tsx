@@ -88,15 +88,11 @@ export default function AdminFinancialsPage() {
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <PoundSterling className="w-3.5 h-3.5" />
-            Executive Intelligence &bull; Read-Only
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Financial P&amp;L Bridge
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+            Financial Summary
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Gross ticket value to net contribution waterfall, Stripe fees, venue payouts, and UK VAT.
+            Ticket revenue, Stripe fees, venue payouts, and UK VAT.
           </p>
         </div>
 

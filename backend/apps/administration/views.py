@@ -295,6 +295,64 @@ class AdminMingleDetailView(APIView):
         )
         return Response({'success': True, 'mingle': AdminMingleOperatorSerializer(updated, context={'request': request}).data})
 
+    def delete(self, request, id):
+        from django.db import transaction
+        from django.db.models.deletion import ProtectedError
+        from apps.bookings.models import Booking
+        from apps.administration.services import AdminAuditService
+
+        mingle = get_object_or_404(Mingle, id=id)
+        active_statuses = ('confirmed', 'pending', 'awaiting_payment', 'pending_invitee')
+        active_count = Booking.objects.filter(
+            mingle=mingle, status__in=active_statuses
+        ).count()
+        if active_count > 0:
+            return Response(
+                {
+                    'success': False,
+                    'error': (
+                        f"Cannot delete '{mingle.title}' because it has {active_count} active "
+                        f"booking{'s' if active_count != 1 else ''}. Cancel or refund those bookings first."
+                    ),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        mingle_id = mingle.id
+        mingle_title = mingle.title
+        mingle_status = mingle.status
+        mingle_date = str(mingle.event_date)
+        venue_name = mingle.venue.name if mingle.venue_id else ''
+
+        try:
+            with transaction.atomic():
+                # Clear non-active booking records (cancelled/refunded/expired) so PROTECT allows deletion
+                Booking.objects.filter(mingle=mingle).delete()
+                mingle.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    'success': False,
+                    'error': f"Cannot delete '{mingle_title}' because related financial or referral records depend on it.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        AdminAuditService.log(
+            actor=request.user,
+            action_type='mingle.delete',
+            target_type='Mingle',
+            target_id=mingle_id,
+            target_label=mingle_title,
+            reason=str(request.data.get('reason') or 'Deleted Mingle via Admin Console'),
+            metadata={
+                'venue': venue_name,
+                'event_date': mingle_date,
+                'previous_status': mingle_status,
+            },
+        )
+        return Response({'success': True, 'deleted_id': str(mingle_id)})
+
 
 class AdminMingleCancelView(APIView):
     """Admin cancellation of a Mingle with full refunds/voids."""

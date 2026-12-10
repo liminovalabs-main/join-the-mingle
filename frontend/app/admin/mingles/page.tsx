@@ -3,8 +3,6 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Ban,
-  Calendar,
   CheckCircle2,
   Copy,
   Edit3,
@@ -14,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +22,7 @@ import {
   MingleApprovalItem,
 } from "@/types/admin";
 import {
-  cancelAdminMingle,
+  deleteAdminMingle,
   duplicateAdminMingle,
   getAdminMingles,
   getAdminVenues,
@@ -34,6 +33,7 @@ import { resolveMediaUrl } from "@/lib/media";
 import { MingleApprovalCard } from "@/components/admin/mingle-approval-card";
 import { MingleEditorDrawer } from "@/components/admin/operator/mingle-editor-drawer";
 import { MingleRosterDrawer } from "@/components/admin/operator/mingle-roster-drawer";
+import { ConfirmDeleteModal } from "@/components/admin/operator/confirm-delete-modal";
 import { Button } from "@/components/ui/button";
 
 function AdminMinglesWorkspace() {
@@ -53,6 +53,8 @@ function AdminMinglesWorkspace() {
   const [editorOpen, setEditorOpen] = React.useState(createParam === "1");
   const [editingMingle, setEditingMingle] = React.useState<AdminMingleOperatorItem | null>(null);
   const [rosterMingleId, setRosterMingleId] = React.useState<string | null>(inspectParam);
+  const [deleteTarget, setDeleteTarget] = React.useState<AdminMingleOperatorItem | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   React.useEffect(() => {
     if (inspectParam) setRosterMingleId(inspectParam);
@@ -100,19 +102,18 @@ function AdminMinglesWorkspace() {
     }
   };
 
-  const handleCancel = async (m: AdminMingleOperatorItem) => {
-    if (!window.confirm(`Cancel "${m.title}" and trigger participant cancellation handling?`)) {
-      return;
-    }
-    setBusyId(m.id);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await cancelAdminMingle(m.id);
-      toast.success(`Cancelled "${m.title}"`);
+      await deleteAdminMingle(deleteTarget.id);
+      toast.success(`Deleted "${deleteTarget.title}"`);
+      setDeleteTarget(null);
       await loadData();
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err));
     } finally {
-      setBusyId(null);
+      setDeleting(false);
     }
   };
 
@@ -131,19 +132,9 @@ function AdminMinglesWorkspace() {
     <div className="space-y-6 text-left">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <Calendar className="w-3.5 h-3.5" />
-            Operator Management
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Mingles &amp; Rosters
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Create, edit, clone, and moderate Mingles, review venue proposals, and manage guest
-            rosters &amp; Known No-Show corrections.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Mingles &amp; Rosters
+        </h1>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <Button
@@ -354,19 +345,17 @@ function AdminMinglesWorkspace() {
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </Button>
-                            {m.status !== "cancelled" && m.status !== "completed" && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={busyId === m.id}
-                                onClick={() => handleCancel(m)}
-                                title="Cancel experience"
-                                className="h-8 rounded-lg px-2 border-rose-200 text-rose-700 hover:bg-rose-50"
-                              >
-                                <Ban className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busyId === m.id}
+                              onClick={() => setDeleteTarget(m)}
+                              title={`Delete ${m.title}`}
+                              className="h-8 rounded-lg px-2 border-brand-coral/40 text-brand-coral hover:bg-brand-coral hover:text-white transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -417,6 +406,16 @@ function AdminMinglesWorkspace() {
         mingleId={rosterMingleId}
         onClose={() => setRosterMingleId(null)}
         onMutated={loadData}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        title="Delete Mingle"
+        itemName={deleteTarget ? `${deleteTarget.title} (${deleteTarget.event_date})` : ""}
+        description="This permanently deletes the Mingle and logs the action in the Admin Audit Log. Mingles with active paid bookings cannot be deleted until those bookings are cancelled or refunded."
+        submitting={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

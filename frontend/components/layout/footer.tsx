@@ -41,7 +41,7 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col gap-3 border-t border-brand-ivory/10 pt-6 text-xs text-brand-ivory/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>Great things to do. New people to do them with. &mdash; London</p>
+          <p>Great things to do. New people to do them with. London.</p>
           <div className="flex flex-wrap items-center gap-5">
             <Link href="/terms" className="hover:text-brand-ivory transition-colors">
               Terms

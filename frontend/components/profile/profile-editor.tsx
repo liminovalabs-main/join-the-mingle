@@ -357,11 +357,13 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
       .toUpperCase();
   };
 
-  // Zeigarnik Profile Readiness Score
+  // Live Profile Readiness Score (reflects all key profile milestones as the user edits)
   const readinessItems = [
+    { label: "Display name", done: displayName.trim().length >= 2 },
+    { label: "Gender", done: Boolean(gender) },
     { label: "Photo", done: Boolean(photoPreview || photo) },
-    { label: "Short bio", done: bio.trim().length >= 10 },
-    { label: "Interests", done: interests.length >= 2 },
+    { label: "Short bio", done: bio.trim().length >= 5 },
+    { label: "Interests", done: interests.length >= 1 },
     { label: "Identity verified", done: profile?.identity_status === "verified" },
   ];
   const completedCount = readinessItems.filter((i) => i.done).length;
@@ -372,38 +374,41 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start text-left">
       {/* LEFT 7 COLUMNS: Segmented Form Cards */}
       <form onSubmit={handleSave} className="lg:col-span-7 space-y-6">
-        {/* Zeigarnik Readiness Bar */}
-        {readinessPct < 100 && (
-          <div className="rounded-3xl border border-brand-coral/25 bg-white p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span className="inline-flex items-center gap-1.5 text-brand-navy">
-                <Sparkles className="w-3.5 h-3.5 text-brand-coral" />
-                Profile readiness
-              </span>
-              <span className="text-brand-coral tabular-nums">{readinessPct}% complete</span>
-            </div>
-            <div className="h-2 w-full rounded-full bg-brand-ivory overflow-hidden">
-              <div
-                className="h-full rounded-full bg-brand-coral transition-all duration-500"
-                style={{ width: `${readinessPct}%` }}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {readinessItems.map((item) => (
-                <span
-                  key={item.label}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    item.done
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-brand-ivory text-muted-foreground"
-                  }`}
-                >
-                  {item.done ? "✓" : "○"} {item.label}
-                </span>
-              ))}
-            </div>
+        {/* Profile Readiness Bar */}
+        <div className="rounded-3xl border border-brand-navy/10 bg-white p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-brand-navy">Profile readiness</span>
+            <span
+              className={`tabular-nums ${
+                readinessPct === 100 ? "text-emerald-700" : "text-brand-coral"
+              }`}
+            >
+              {readinessPct}% complete
+            </span>
           </div>
-        )}
+          <div className="h-2 w-full rounded-full bg-brand-ivory overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                readinessPct === 100 ? "bg-emerald-600" : "bg-brand-coral"
+              }`}
+              style={{ width: `${readinessPct}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {readinessItems.map((item) => (
+              <span
+                key={item.label}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  item.done
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-brand-ivory text-muted-foreground"
+                }`}
+              >
+                {item.done ? "✓" : "○"} {item.label}
+              </span>
+            ))}
+          </div>
+        </div>
 
         {/* CARD 1: Photo Upload & Public Identity */}
         <div className="rounded-3xl bg-white border border-border/70 p-6 sm:p-7 shadow-xs space-y-6">
@@ -653,7 +658,7 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
                   Private Verification Details
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Kept strictly private &mdash; used only for your one-time Stripe Identity check and
+                  Kept strictly private. Used only for your one-time Stripe Identity check and
                   day-of mingle SMS updates.
                 </p>
               </div>

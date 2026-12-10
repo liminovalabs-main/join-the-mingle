@@ -182,7 +182,7 @@ export function MingleCard({ mingle, attendees = [], isVisitor = false }: Mingle
                 })}
             {attendeeCount === 0 && remaining > 0 && (
               <span className="text-xs text-muted-foreground italic py-1">
-                Open table &mdash; reserve your seat!
+                Open table. Reserve your seat.
               </span>
             )}
           </div>

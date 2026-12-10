@@ -183,7 +183,7 @@ export function ReferralRewardsCard() {
             Joined with your code ({pendingReferrals.length})
           </p>
           <p className="text-xs text-brand-navy/85">
-            {pendingReferrals.map((p) => p.display_name).join(", ")} &mdash; reward unlocks once they
+            {pendingReferrals.map((p) => p.display_name).join(", ")}: reward unlocks once they
             attend their first mingle!
           </p>
         </div>
@@ -196,7 +196,7 @@ export function ReferralRewardsCard() {
         </p>
         {rewards.length === 0 ? (
           <p className="text-xs text-muted-foreground leading-relaxed bg-[#FBF8F3]/70 rounded-xl p-3 border border-border/50">
-            No vouchers unlocked yet. Share your code above &mdash; discounts valid for 90 days
+            No vouchers unlocked yet. Share your code above (discounts valid for 90 days
             auto-apply to your personal seat at checkout.
           </p>
         ) : (

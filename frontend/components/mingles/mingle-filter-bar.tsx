@@ -117,7 +117,7 @@ export function MingleFilterBar({ filters, onChange }: MingleFilterBarProps) {
               id="filter-date"
               value={filters.date}
               onChange={handleDateChange}
-              className="w-full appearance-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
+              className="w-full appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
             >
               <option value="upcoming">Upcoming Only</option>
               <option value="week">Next 7 Days</option>
@@ -141,7 +141,7 @@ export function MingleFilterBar({ filters, onChange }: MingleFilterBarProps) {
               id="filter-area"
               value={filters.area}
               onChange={handleAreaChange}
-              className="w-full appearance-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
+              className="w-full appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
             >
               {LONDON_AREAS.map((a) => (
                 <option key={a} value={a === "All London" ? "all" : a}>
@@ -166,7 +166,7 @@ export function MingleFilterBar({ filters, onChange }: MingleFilterBarProps) {
               id="filter-age"
               value={filters.age}
               onChange={handleAgeChange}
-              className="w-full appearance-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
+              className="w-full appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
             >
               <option value="all">Any age</option>
               <option value="18-25">18–25</option>

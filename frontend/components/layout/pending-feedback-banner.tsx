@@ -62,7 +62,7 @@ export function PendingFeedbackBanner() {
           <span>
             {hasSelection ? (
               <>
-                <strong>Someone wants to mingle with you again</strong> &mdash; find out who by
+                <strong>Someone wants to mingle with you again.</strong> Find out who by
                 reviewing <strong>{pending.mingle_title}</strong>!
               </>
             ) : (

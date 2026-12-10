@@ -84,17 +84,17 @@ export function PlatformCommissionCard() {
               <Percent className="w-3.5 h-3.5" />
               Platform Economics
             </div>
-            <h3 className="text-xl font-bold font-serif text-brand-navy">
+            <h3 className="text-xl font-extrabold font-heading text-brand-navy">
               Default Commission Rate
             </h3>
             <p className="text-xs text-brand-navy/60">
-              Configures the platform take-rate percentage deducted from ticket transactions for newly registered venues.
+              Platform commission deducted from ticket sales for newly registered partner venues.
             </p>
           </div>
 
           <div className="flex items-center gap-2 bg-brand-ivory/80 px-5 py-3 rounded-2xl border border-brand-navy/10 shrink-0">
             <span className="text-xs text-brand-navy/60 font-medium">Active Rate:</span>
-            <span className="text-2xl font-black font-serif text-brand-navy">
+            <span className="text-2xl font-extrabold font-heading tabular-nums text-brand-navy">
               {currentRate.toFixed(1)}%
             </span>
           </div>

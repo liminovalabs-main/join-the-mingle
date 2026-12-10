@@ -134,19 +134,9 @@ export default function AdminTrustSafetyPage() {
   return (
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Operator Management
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Safety, SMS &amp; Feedback
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Resolve confidential safety reports, send targeted mingle SMS updates, inspect global
-            email/SMS delivery logs, and review post-mingle ratings &amp; support enquiries.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Safety &amp; Comms
+        </h1>
 
         <Button
           type="button"
@@ -171,7 +161,7 @@ export default function AdminTrustSafetyPage() {
           }`}
         >
           <Flag className="w-3.5 h-3.5" />
-          Confidential Safety Reports
+          Safety Reports
           {openSafetyCount > 0 && (
             <span className="rounded-full bg-brand-coral text-white px-2 py-0.5 text-[10px] font-extrabold">
               {openSafetyCount}
@@ -188,7 +178,7 @@ export default function AdminTrustSafetyPage() {
           }`}
         >
           <MessageSquare className="w-3.5 h-3.5" />
-          Targeted SMS &amp; Comms Logs ({commsLogs.length})
+          SMS &amp; Delivery Logs ({commsLogs.length})
         </button>
         <button
           type="button"
@@ -200,7 +190,7 @@ export default function AdminTrustSafetyPage() {
           }`}
         >
           <Star className="w-3.5 h-3.5" />
-          Feedback ({feedback.length}) &amp; Support ({support.length})
+          Feedback &amp; Support ({feedback.length + support.length})
         </button>
       </div>
 

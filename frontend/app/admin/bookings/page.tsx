@@ -117,19 +117,9 @@ export default function AdminBookingsPage() {
   return (
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <Ticket className="w-3.5 h-3.5" />
-            Operator Management
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Bookings, 24h Holds &amp; Waitlist
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Inspect every seat ledger entry, extend 24-hour invitation holds, flag audited Known
-            No-Shows, or issue manual exception refunds.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Bookings &amp; Holds
+        </h1>
 
         <Button
           type="button"

@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Cookie Policy — mingler",
+  title: "Cookie Policy | mingler",
 };
 
 export default function CookiesPage() {

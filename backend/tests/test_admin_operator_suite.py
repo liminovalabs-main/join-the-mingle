@@ -425,3 +425,53 @@ class TestAdminOperatorSuite:
         assert len(mail.outbox) == 1
         assert 'permanently suspended' in mail.outbox[0].subject.lower()
         assert 'Severe violation of community safety rules.' in mail.outbox[0].body
+
+    def test_admin_delete_mingle_and_venue_with_active_booking_protection(
+        self, api_client, admin_user, sample_data
+    ):
+        venue, booked_mingle, _, _ = sample_data
+        api_client.force_authenticate(user=admin_user)
+
+        # 1. Deleting a Mingle with an active confirmed booking returns 409
+        blocked_mingle_res = api_client.delete(f'/api/v1/admin/mingles/{booked_mingle.id}/')
+        assert blocked_mingle_res.status_code == 409
+
+        # 2. Deleting a Venue whose Mingle has an active booking returns 409
+        blocked_venue_res = api_client.delete(f'/api/v1/admin/venues/{venue.id}/?cascade=true')
+        assert blocked_venue_res.status_code == 409
+
+        # 3. Deleting an unbooked draft Mingle succeeds and writes AdminAuditLog
+        draft_venue = Venue.objects.create(
+            name='Temp Test Studio',
+            category='Arts',
+            area='Chelsea',
+            address='1 Test Rd',
+            postcode='SW3 1AA',
+            status='approved',
+            commission_rate=Decimal('10.00'),
+        )
+        draft_mingle = Mingle.objects.create(
+            venue=draft_venue,
+            title='Disposable Draft Mingle',
+            description='Test',
+            experience_type='cultural',
+            event_date=datetime.date.today() + datetime.timedelta(days=20),
+            start_time=datetime.time(19, 0),
+            duration_minutes=90,
+            ticket_price=Decimal('25.00'),
+            capacity=10,
+            min_attendance=4,
+            age_min=24,
+            age_max=40,
+            status='draft',
+        )
+        del_mingle_res = api_client.delete(f'/api/v1/admin/mingles/{draft_mingle.id}/')
+        assert del_mingle_res.status_code == 200
+        assert not Mingle.objects.filter(id=draft_mingle.id).exists()
+        assert AdminAuditLog.objects.filter(action_type='mingle.delete', target_id=draft_mingle.id).exists()
+
+        # 4. Deleting an empty Venue succeeds and writes AdminAuditLog
+        del_venue_res = api_client.delete(f'/api/v1/admin/venues/{draft_venue.id}/')
+        assert del_venue_res.status_code == 200
+        assert not Venue.objects.filter(id=draft_venue.id).exists()
+        assert AdminAuditLog.objects.filter(action_type='venue.delete', target_id=draft_venue.id).exists()

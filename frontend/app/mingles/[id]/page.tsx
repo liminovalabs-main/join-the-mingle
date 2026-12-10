@@ -120,7 +120,7 @@ function MingleDetailContent() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `${mingle?.title || "Mingle"} — Mingler`,
+          title: `${mingle?.title || "Mingle"} | mingler`,
           text: `Join this social experience on Mingler: ${mingle?.title}`,
           url,
         });
@@ -383,7 +383,7 @@ function MingleDetailContent() {
               </span>
             ) : (
               <span className="text-sm text-muted-foreground">
-                Come alone or bring friends &mdash;{" "}
+                Come alone or bring friends,{" "}
                 <span className="font-bold text-brand-navy">
                   {remaining} {remaining === 1 ? "spot" : "spots"} left
                 </span>

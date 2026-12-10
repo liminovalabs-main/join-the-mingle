@@ -6,7 +6,7 @@ import { FaqAccordion } from "@/components/howitworks/faq-accordion";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "How It Works | mingler — The Physical Social Network",
+  title: "How It Works | mingler",
   description:
     "Four simple steps to your next great mingle in London. Discover curated experiences, meet great people around intimate tables, and connect double-blind.",
 };
@@ -106,7 +106,7 @@ export default function HowItWorksPage() {
                 <span className="text-brand-coral">.</span>
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#1A2624]/70">
-                Create your verified profile in moments. We protect your privacy &mdash; your email and private birthdate are never shared publicly.
+                Create your verified profile in moments. Your email and private birthdate are never shared publicly.
               </p>
               <ul className="mt-6 space-y-3">
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
@@ -167,7 +167,7 @@ export default function HowItWorksPage() {
                 </li>
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                  <span>Book 1 to 5 seats &mdash; come solo (70% do!) or bring friends</span>
+                  <span>Book 1 to 5 seats. Come solo (70% do) or bring friends.</span>
                 </li>
               </ul>
             </div>
@@ -189,7 +189,7 @@ export default function HowItWorksPage() {
               <ul className="mt-6 space-y-3">
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                  <span>Pre-reserved table under &ldquo;Mingler&rdquo; &mdash; walk in effortlessly</span>
+                  <span>Pre-reserved table under &ldquo;Mingler&rdquo;, so you can walk straight in.</span>
                 </li>
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
@@ -262,21 +262,21 @@ export default function HowItWorksPage() {
             </span>
           </div>
           <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#1A2624]">
-            Thoughtfully engineered for safety, comfort, and authenticity.
+            Built for safe, comfortable evenings out.
           </h3>
           <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="rounded-2xl bg-white/70 backdrop-blur-xs p-6 border border-[#5C6B5A]/20">
               <Sparkles className="h-6 w-6 text-brand-coral mb-3" />
-              <h4 className="font-bold text-[#1A2624] text-base mb-1">Curated London Venues</h4>
+              <h4 className="font-bold text-[#1A2624] text-base mb-1">Vetted London Venues</h4>
               <p className="text-sm leading-relaxed text-[#1A2624]/75">
-                Every venue is personally vetted by our founder team for atmosphere, food excellence, and welcoming service.
+                Every venue is personally checked by our founders for atmosphere, food quality, and warm service.
               </p>
             </div>
             <div className="rounded-2xl bg-white/70 backdrop-blur-xs p-6 border border-[#5C6B5A]/20">
               <ShieldCheck className="h-6 w-6 text-emerald-700 mb-3" />
               <h4 className="font-bold text-[#1A2624] text-base mb-1">Privacy &amp; Data Protection</h4>
               <p className="text-sm leading-relaxed text-[#1A2624]/75">
-                Zero public PII exposure. Date of birth and contact information are strictly encrypted and guarded.
+                Your email, phone number, and date of birth are never shown to other members.
               </p>
             </div>
             <div className="rounded-2xl bg-white/70 backdrop-blur-xs p-6 border border-[#5C6B5A]/20">

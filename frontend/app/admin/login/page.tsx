@@ -63,14 +63,11 @@ export default function AdminLoginPage() {
             <div className="w-12 h-12 rounded-2xl bg-brand-navy text-brand-ivory flex items-center justify-center">
               <ShieldCheck className="w-6 h-6 text-brand-coral" />
             </div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral pt-1">
-              Founder &amp; Operator Access
-            </p>
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
-              Sign in to Admin Console
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy pt-1">
+              Admin Sign In
             </h1>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Dedicated analytics, event operations, financial P&amp;L, and member safety workspace.
+              Sign in with your Mingler admin account.
             </p>
           </div>
 

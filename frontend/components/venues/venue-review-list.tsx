@@ -25,7 +25,7 @@ function formatReviewDate(dateStr: string): string {
 
 export function VenueReviewList({
   reviews,
-  emptyText = "No reviews yet — be the first to review after attending a mingle here.",
+  emptyText = "No reviews yet. Be the first to review after attending a mingle here.",
 }: VenueReviewListProps) {
   if (!reviews || reviews.length === 0) {
     return (

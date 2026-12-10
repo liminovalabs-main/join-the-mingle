@@ -91,19 +91,9 @@ export default function AdminSettingsPage() {
   return (
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <Settings className="w-3.5 h-3.5" />
-            Operator Management
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Settings, Health &amp; Audit Log
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Configure platform commission &amp; UK VAT rules, verify live database/cache health, and
-            inspect the immutable operator audit trail.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Settings &amp; Audit Log
+        </h1>
 
         <Button
           type="button"

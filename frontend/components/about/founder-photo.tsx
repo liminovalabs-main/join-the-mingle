@@ -22,7 +22,7 @@ export function FounderPhoto() {
             M &amp; KJ
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-navy/60">
-            Founders of mingler &mdash; London
+            Founders of mingler, London
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-brand-coral/12 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-coral">

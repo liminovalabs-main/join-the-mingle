@@ -15,6 +15,7 @@ import {
   Landmark,
   LogOut,
   Menu,
+  Plus,
   Search,
   Settings,
   ShieldAlert,
@@ -173,32 +174,46 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   const renderSidebarLinks = (isMobile = false) => (
-    <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-      {/* Command Search Button */}
-      {(!collapsed || isMobile) && (
-        <button
-          type="button"
-          onClick={() => {
-            if (isMobile) closeMobileDrawer();
-            setPaletteOpen(true);
-          }}
-          className="w-full flex items-center justify-between gap-2.5 rounded-xl border border-brand-ivory/15 bg-white/5 px-3.5 py-2.5 text-sm text-brand-ivory/75 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-        >
-          <span className="flex items-center gap-2.5 truncate">
-            <Search className="w-4 h-4 text-brand-coral shrink-0" />
-            <span className="truncate">Quick jump…</span>
-          </span>
-          <kbd className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-mono text-brand-ivory/80">
-            ⌘K
-          </kbd>
-        </button>
-      )}
-
-      {/* Group 1: Read-Only Executive Intelligence */}
-      <div className="space-y-1.5">
+    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+      {/* Quick Jump & Primary Action */}
+      <div className="space-y-2">
         {(!collapsed || isMobile) && (
-          <p className="px-3.5 pb-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-ivory/50">
-            Executive Intelligence
+          <button
+            type="button"
+            onClick={() => {
+              if (isMobile) closeMobileDrawer();
+              setPaletteOpen(true);
+            }}
+            className="w-full flex items-center justify-between gap-2.5 rounded-xl border border-brand-ivory/15 bg-white/5 px-3.5 py-2 text-sm text-brand-ivory/75 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <Search className="w-4 h-4 text-brand-coral shrink-0" />
+              <span className="truncate">Quick jump…</span>
+            </span>
+            <kbd className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-mono text-brand-ivory/80">
+              ⌘K
+            </kbd>
+          </button>
+        )}
+
+        <Link
+          href="/admin/mingles?create=1"
+          onClick={isMobile ? closeMobileDrawer : undefined}
+          title={collapsed && !isMobile ? "New Mingle" : undefined}
+          className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-coral text-white font-bold text-sm hover:bg-brand-coral/90 transition-colors shadow-sm shadow-brand-coral/20 ${
+            collapsed && !isMobile ? "p-2.5" : "px-3.5 py-2"
+          }`}
+        >
+          <Plus className="w-4 h-4 shrink-0" />
+          {(!collapsed || isMobile) && <span>New Mingle</span>}
+        </Link>
+      </div>
+
+      {/* Group 1: Analytics */}
+      <div className="space-y-0.5">
+        {(!collapsed || isMobile) && (
+          <p className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-ivory/45">
+            Analytics
           </p>
         )}
         {analyticsNav.map((item) => {
@@ -210,7 +225,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={isMobile ? closeMobileDrawer : undefined}
               title={collapsed && !isMobile ? item.label : undefined}
-              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all ${
+              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
                 active
                   ? "bg-brand-coral text-white shadow-sm shadow-brand-coral/25"
                   : "text-brand-ivory/80 hover:bg-white/10 hover:text-white"
@@ -234,11 +249,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         })}
       </div>
 
-      {/* Group 2: Operator Management */}
-      <div className="space-y-1.5 pt-3 border-t border-brand-ivory/10">
+      {/* Group 2: Operations */}
+      <div className="space-y-0.5 pt-2.5 border-t border-brand-ivory/10">
         {(!collapsed || isMobile) && (
-          <p className="px-3.5 pb-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-ivory/50">
-            Operator Management
+          <p className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-ivory/45">
+            Operations
           </p>
         )}
         {operatorNav.map((item) => {
@@ -250,7 +265,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={isMobile ? closeMobileDrawer : undefined}
               title={collapsed && !isMobile ? item.label : undefined}
-              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all ${
+              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
                 active
                   ? "bg-brand-coral text-white shadow-sm shadow-brand-coral/25"
                   : "text-brand-ivory/80 hover:bg-white/10 hover:text-white"
@@ -404,47 +419,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Fluid Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Compact Top Command Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-brand-navy/10 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        {/* Mobile-only compact header (desktop uses the sidebar directly — no redundant sticky top bar) */}
+        <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-brand-navy/10 px-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={openMobileDrawer}
               aria-label="Open navigation menu"
-              className="lg:hidden rounded-xl border border-border p-2 text-brand-navy hover:bg-[#FBF8F3]"
+              className="rounded-xl border border-border p-2 text-brand-navy hover:bg-[#FBF8F3]"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-coral truncate">
-                {currentGroup}
-              </p>
-              <h1 className="font-heading text-base sm:text-lg font-extrabold text-brand-navy truncate">
-                {currentTitle}
-              </h1>
-            </div>
+            <span className="font-heading text-base font-extrabold text-brand-navy truncate">
+              {currentTitle}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-[#FBF8F3] px-3 py-1.5 text-xs font-semibold text-brand-navy hover:border-brand-coral transition-colors cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5 text-brand-coral" />
-              <span className="hidden sm:inline">Search Console</span>
-              <kbd className="hidden sm:inline rounded bg-white border border-border px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
-                ⌘K
-              </kbd>
-            </button>
-
-            <Link
-              href="/admin/mingles?create=1"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-xl bg-brand-navy text-brand-ivory px-3.5 py-2 text-xs font-bold hover:bg-brand-navy/90 transition-colors"
-            >
-              + New Mingle
-            </Link>
-          </div>
+          <Link
+            href="/admin/mingles?create=1"
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-coral text-white px-3 py-1.5 text-xs font-bold shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Mingle
+          </Link>
         </header>
 
         <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">

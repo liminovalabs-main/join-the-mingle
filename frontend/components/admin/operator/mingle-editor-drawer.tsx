@@ -559,7 +559,7 @@ export function MingleEditorDrawer({
             <div className="pt-2 border-t border-border/50 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand-navy">
                 <Users className="w-3.5 h-3.5 text-brand-blue" />
-                <span>Gender Balance Caps (Optional — leave blank for open mix)</span>
+                <span>Gender Balance Caps (optional; leave blank for open mix)</span>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <label className="block space-y-1">

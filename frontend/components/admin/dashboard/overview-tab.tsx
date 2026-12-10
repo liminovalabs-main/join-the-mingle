@@ -155,14 +155,14 @@ export function OverviewTab({ overview }: { overview: AnalyticsOverview | null }
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground truncate">
                 {card.label}
               </span>
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[#FBF8F3] border border-border/60 px-2.5 py-0.5 text-[10px] font-bold text-brand-navy">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="rounded-full bg-[#FBF8F3] border border-border/60 px-2.5 py-0.5 text-[10px] font-bold text-brand-navy whitespace-nowrap">
                   {card.badge}
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-[#FBF8F3] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-[#FBF8F3] flex items-center justify-center shrink-0">
                   {card.icon}
                 </div>
               </div>

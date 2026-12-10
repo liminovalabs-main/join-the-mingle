@@ -99,7 +99,7 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
     it("renders the mingler standard section covering safety and privacy", () => {
       render(<HowItWorksPage />);
       expect(screen.getByText(/The mingler standard/i)).toBeInTheDocument();
-      expect(screen.getByText(/Curated London Venues/i)).toBeInTheDocument();
+      expect(screen.getByText(/Vetted London Venues/i)).toBeInTheDocument();
       expect(screen.getByText(/Privacy & Data Protection/i)).toBeInTheDocument();
       expect(screen.getByText(/100% Refund Safeguard/i)).toBeInTheDocument();
     });

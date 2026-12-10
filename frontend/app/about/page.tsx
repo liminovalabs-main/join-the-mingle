@@ -9,7 +9,7 @@ import { FounderPhoto } from "@/components/about/founder-photo";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "About Us | mingler — The Physical Social Network",
+  title: "About Us | mingler",
   description:
     "Discover the story behind mingler. Built by people who like people, helping Londoners meet naturally over shared food, drinks, and creative experiences in real life.",
 };

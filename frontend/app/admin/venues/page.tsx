@@ -10,6 +10,7 @@ import {
   Mail,
   Plus,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -18,6 +19,7 @@ import {
   VenueApprovalItem,
 } from "@/types/admin";
 import {
+  deleteAdminVenue,
   getAdminPartnerEnquiries,
   getAdminVenues,
   getPendingVenues,
@@ -27,6 +29,7 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { resolveMediaUrl } from "@/lib/media";
 import { VenueApprovalCard } from "@/components/admin/venue-approval-card";
 import { VenueEditorDrawer } from "@/components/admin/operator/venue-editor-drawer";
+import { ConfirmDeleteModal } from "@/components/admin/operator/confirm-delete-modal";
 import { Button } from "@/components/ui/button";
 
 export default function AdminVenuesPage() {
@@ -37,6 +40,9 @@ export default function AdminVenuesPage() {
   const [loading, setLoading] = React.useState(true);
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editingVenue, setEditingVenue] = React.useState<AdminVenueItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<AdminVenueItem | null>(null);
+  const [cascadeDelete, setCascadeDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [busyEnquiryId, setBusyEnquiryId] = React.useState<string | null>(null);
   const [enquiryNotes, setEnquiryNotes] = React.useState<Record<string, string>>({});
 
@@ -81,26 +87,16 @@ export default function AdminVenuesPage() {
   return (
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <Building2 className="w-3.5 h-3.5" />
-            Operator Management
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Venues &amp; Partner Enquiries
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Manage London partner venues, commission take-rates, pending venue applications, and
-            inbound partnership enquiries.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Partner Venues
+        </h1>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
           <Button
             type="button"
             variant="outline"
             onClick={loadData}
-            className="rounded-xl border-brand-navy/20 bg-white text-xs font-bold h-10"
+            className="rounded-xl border-brand-navy/20 bg-white text-xs font-bold h-10 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -111,9 +107,9 @@ export default function AdminVenuesPage() {
               setEditingVenue(null);
               setEditorOpen(true);
             }}
-            className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold h-10 px-4"
+            className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold h-10 px-4 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4 mr-1.5" />
+            <Plus className="w-4 h-4 mr-1.5 shrink-0" />
             Add Partner Venue
           </Button>
         </div>
@@ -225,20 +221,36 @@ export default function AdminVenuesPage() {
                     {v.commission_rate.toFixed(1)}%
                   </td>
                   <td className="px-3 py-3.5 text-right">{v.mingles_count}</td>
-                  <td className="px-4 py-3.5 text-right">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditingVenue(v);
-                        setEditorOpen(true);
-                      }}
-                      className="h-8 rounded-lg text-[11px] font-bold"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 mr-1" />
-                      Edit
-                    </Button>
+                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingVenue(v);
+                          setEditorOpen(true);
+                        }}
+                        className="h-8 rounded-lg text-[11px] font-bold"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 mr-1" />
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDeleteTarget(v);
+                          setCascadeDelete(false);
+                        }}
+                        title={`Delete ${v.name}`}
+                        className="h-8 rounded-lg px-2.5 text-[11px] font-bold border-brand-coral/40 text-brand-coral hover:bg-brand-coral hover:text-white transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 mr-1" />
+                        Delete
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -342,6 +354,48 @@ export default function AdminVenuesPage() {
         venue={editingVenue}
         onClose={() => setEditorOpen(false)}
         onSaved={loadData}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        title="Delete Partner Venue"
+        itemName={deleteTarget?.name || ""}
+        description={
+          deleteTarget && deleteTarget.mingles_count > 0
+            ? `This venue has ${deleteTarget.mingles_count} linked ${
+                deleteTarget.mingles_count === 1 ? "Mingle" : "Mingles"
+              }. Venues with active paid bookings cannot be deleted.`
+            : "This action permanently removes the partner venue from Mingler and logs the deletion in the Admin Audit Log."
+        }
+        cascadeLabel={
+          deleteTarget && deleteTarget.mingles_count > 0
+            ? `Also delete ${deleteTarget.mingles_count} linked ${
+                deleteTarget.mingles_count === 1 ? "Mingle" : "Mingles"
+              } with no active bookings`
+            : undefined
+        }
+        cascadeChecked={cascadeDelete}
+        onCascadeChange={setCascadeDelete}
+        submitting={deleting}
+        onClose={() => {
+          setDeleteTarget(null);
+          setCascadeDelete(false);
+        }}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setDeleting(true);
+          try {
+            await deleteAdminVenue(deleteTarget.id, cascadeDelete);
+            toast.success(`Deleted "${deleteTarget.name}"`);
+            setDeleteTarget(null);
+            setCascadeDelete(false);
+            await loadData();
+          } catch (err: unknown) {
+            toast.error(extractErrorMessage(err));
+          } finally {
+            setDeleting(false);
+          }
+        }}
       />
     </div>
   );

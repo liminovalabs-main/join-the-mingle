@@ -51,7 +51,7 @@ export function VenueReviewForm({
       className="rounded-2xl border border-brand-coral/30 bg-brand-coral/5 p-5 text-left"
     >
       <h3 className="font-heading text-lg sm:text-xl font-bold text-brand-navy">
-        You mingled here &mdash; how was the venue?
+        You mingled here. How was the venue?
       </h3>
       <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
         Rate this venue and leave a note for fellow Minglers.

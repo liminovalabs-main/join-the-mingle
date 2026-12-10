@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 const FAQS = [
   {
     q: "How does identity verification work?",
-    a: "Before your first booking, you complete a quick Stripe Identity check. We verify you are 18+ and confirm your date of birth matches your profile—without storing copies of your ID.",
+    a: "Before your first booking, you complete a quick Stripe Identity check. We verify you are 18+ and confirm your date of birth matches your profile, without storing copies of your ID.",
   },
   {
     q: "Why do I verify my mobile number once?",
@@ -84,7 +84,7 @@ export default function FAQPage() {
 
         {submitted ? (
           <p className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800 font-medium">
-            Message received — we&apos;ll be in touch shortly.
+            Message received. We&apos;ll be in touch shortly.
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">

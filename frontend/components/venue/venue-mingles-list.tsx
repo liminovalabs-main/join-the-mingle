@@ -82,7 +82,7 @@ export function VenueMinglesList({
           No Mingles Hosted Yet
         </h3>
         <p className="text-xs text-brand-navy/60 max-w-md mx-auto leading-relaxed">
-          Propose your first experience proposal—whether a Sunday roast, mixology workshop, or wine tasting—and invite Londoners to gather.
+          Submit your first Mingle proposal (a Sunday roast, mixology class, or wine tasting) to welcome London guests.
         </p>
         {onProposeClick && (
           <button

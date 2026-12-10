@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Terms & Conditions — mingler",
+  title: "Terms & Conditions | mingler",
 };
 
 export default function TermsPage() {

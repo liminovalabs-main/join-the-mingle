@@ -581,3 +581,23 @@ export async function getSystemHealth(): Promise<{
   }>("/health/");
   return res.data;
 }
+
+export async function deleteAdminMingle(
+  mingleId: string
+): Promise<{ success: boolean; deleted_id: string }> {
+  const res = await apiClient.delete<{ success: boolean; deleted_id: string }>(
+    `/admin/mingles/${mingleId}/`
+  );
+  return res.data;
+}
+
+export async function deleteAdminVenue(
+  venueId: string,
+  cascade = false
+): Promise<{ success: boolean; deleted_id: string }> {
+  const query = cascade ? "?cascade=true" : "";
+  const res = await apiClient.delete<{ success: boolean; deleted_id: string }>(
+    `/admin/venues/${venueId}/${query}`
+  );
+  return res.data;
+}

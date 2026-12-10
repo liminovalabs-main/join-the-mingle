@@ -28,7 +28,7 @@ export function VenuePartnerCta() {
           </h2>
 
           <p className="mt-4 text-base leading-relaxed text-brand-ivory/80">
-            Fill quieter nights with verified, pre-booked, and engaged London guests. Zero listing fees, zero upfront risk &mdash; we bring the crowd, you deliver the hospitality.
+            No listing fees and no upfront cost. We fill your quieter nights with pre-booked London guests.
           </p>
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-brand-ivory/90">

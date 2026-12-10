@@ -535,7 +535,7 @@ export function MemberConnectionsTab() {
             </h3>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
               Your next great connection is just a mingle away. After attending an experience,
-              privately select the people you&rsquo;d love to mingle with again &mdash; if the feeling
+              privately select the people you&rsquo;d love to mingle with again. If the feeling
               is mutual, they&rsquo;ll appear here.
             </p>
             <div className="mt-6">

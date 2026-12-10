@@ -429,6 +429,74 @@ class AdminVenueDetailView(APIView):
             'commission_rate': float(venue.commission_rate),
         })
 
+    def delete(self, request, id):
+        from django.db import transaction
+        from django.db.models.deletion import ProtectedError
+
+        venue = get_object_or_404(Venue, id=id)
+        cascade = str(request.query_params.get('cascade', '')).lower() in ('1', 'true', 'yes')
+        active_statuses = ('confirmed', 'pending', 'awaiting_payment', 'pending_invitee')
+
+        linked_mingles = Mingle.objects.filter(venue=venue)
+        linked_count = linked_mingles.count()
+        active_bookings = Booking.objects.filter(
+            mingle__venue=venue, status__in=active_statuses
+        ).count()
+
+        if active_bookings > 0:
+            return Response(
+                {
+                    'success': False,
+                    'error': (
+                        f"Cannot delete '{venue.name}' because its Mingles have {active_bookings} active "
+                        f"booking{'s' if active_bookings != 1 else ''}. Cancel or refund those bookings first."
+                    ),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        if linked_count > 0 and not cascade:
+            return Response(
+                {
+                    'success': False,
+                    'error': (
+                        f"'{venue.name}' still has {linked_count} linked "
+                        f"Mingle{'s' if linked_count != 1 else ''}. Confirm cascade deletion to remove them too."
+                    ),
+                    'linked_mingles_count': linked_count,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        venue_id = venue.id
+        venue_name = venue.name
+
+        try:
+            with transaction.atomic():
+                if linked_count > 0:
+                    Booking.objects.filter(mingle__venue=venue).delete()
+                    linked_mingles.delete()
+                venue.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    'success': False,
+                    'error': f"Cannot delete '{venue_name}' because historical records still reference it.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        AdminAuditService.log(
+            actor=request.user,
+            action_type='venue.delete',
+            target_type='Venue',
+            target_id=venue_id,
+            target_label=venue_name,
+            reason=str(request.data.get('reason') or 'Deleted partner venue via Admin Console'),
+            metadata={'cascade_deleted_mingles': linked_count if cascade else 0},
+        )
+        return Response({'success': True, 'deleted_id': str(venue_id)})
+
 
 class AdminPartnerEnquiryListView(APIView):
     """List persisted venue partnership enquiries from /partner."""

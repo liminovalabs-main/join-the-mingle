@@ -98,7 +98,7 @@ export default function AdminMembersPage() {
         ? "permanently suspended"
         : `suspended for ${payload.duration_days} ${payload.duration_days === 1 ? "day" : "days"}`;
       toast.success(
-        `${suspendTarget.display_name || suspendTarget.email} ${label} — notification email sent`
+        `${suspendTarget.display_name || suspendTarget.email} ${label}. Notification email sent.`
       );
       setSuspendTarget(null);
       await loadData();
@@ -113,7 +113,7 @@ export default function AdminMembersPage() {
     setBusyId(u.id);
     try {
       await moderateAdminUser(u.id, "reactivate", "Reactivated by admin");
-      toast.success(`Reactivated ${u.display_name || u.email} — notification email sent`);
+      toast.success(`Reactivated ${u.display_name || u.email}. Notification email sent.`);
       await loadData();
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err));
@@ -188,19 +188,9 @@ export default function AdminMembersPage() {
   return (
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-coral">
-            <Users className="w-3.5 h-3.5" />
-            Operator Management
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy mt-0.5">
-            Members, KYC &amp; Referrals
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Moderate member accounts, resolve identity &amp; name-discrepancy reviews, and manage
-            referral vouchers.
-          </p>
-        </div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-navy">
+          Members &amp; KYC
+        </h1>
 
         <Button
           type="button"
@@ -312,7 +302,7 @@ export default function AdminMembersPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3.5 font-mono text-[11px] text-brand-navy">
+                      <td className="px-3 py-3.5 font-mono text-[11px] text-brand-navy whitespace-nowrap">
                         {u.referral_code || "—"}
                       </td>
                       <td className="px-3 py-3.5 text-right font-semibold">

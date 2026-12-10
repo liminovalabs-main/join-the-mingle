@@ -4,7 +4,7 @@ import { Providers } from "@/components/layout/providers";
 import { SiteChrome } from "@/components/layout/site-chrome";
 
 export const metadata: Metadata = {
-  title: "Mingler — Curated Social Experiences in London",
+  title: "mingler | Social Experiences in London",
   description:
     "Discover London's most engaging curated dining, cocktails, and cultural experiences. Connect naturally with discerning people at exceptional venues.",
   keywords: [
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Mingler London" }],
   openGraph: {
-    title: "Mingler — Curated Social Experiences in London",
+    title: "mingler | Social Experiences in London",
     description:
       "London's curated platform for intimate group dining, tastings, and connection.",
     url: "https://mingler.co.uk",

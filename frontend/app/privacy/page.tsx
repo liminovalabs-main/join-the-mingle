@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Privacy Policy — mingler",
+  title: "Privacy Policy | mingler",
 };
 
 export default function PrivacyPage() {

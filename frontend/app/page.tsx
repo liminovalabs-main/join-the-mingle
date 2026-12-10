@@ -62,7 +62,7 @@ export default function Home() {
           </p>
 
           <p className="mt-6 max-w-lg text-base leading-relaxed text-brand-ivory/70 md:text-lg">
-            Discover great experiences across London, see who&apos;s going, and meet people naturally &mdash; come on your own or bring friends.
+            Join small-group dinners, tastings, and workshops across London. See who is going before you book, and come solo or with friends.
           </p>
 
           <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -183,17 +183,25 @@ export default function Home() {
           </div>
         ) : filteredMingles.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-border bg-brand-ivory/30 p-12 text-center">
-            <p className="font-bold text-brand-navy text-lg">No mingles found in this category</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Try exploring other categories or view all upcoming London experiences.
+            <p className="font-bold text-brand-navy text-lg">
+              {selectedCategory === "all"
+                ? "New London Mingles are being scheduled"
+                : "No Mingles found in this category"}
             </p>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("all")}
-              className="mt-4 inline-block rounded-full bg-brand-coral px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-brand-coral/90 cursor-pointer"
-            >
-              Show All Experiences
-            </button>
+            <p className="text-sm text-muted-foreground mt-1">
+              {selectedCategory === "all"
+                ? "Check back shortly for upcoming dinners, tastings, and workshops."
+                : "Try another category or view all upcoming London Mingles."}
+            </p>
+            {selectedCategory !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("all")}
+                className="mt-4 inline-block rounded-full bg-brand-coral px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-brand-coral/90 cursor-pointer"
+              >
+                Show All Mingles
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
@@ -233,7 +241,7 @@ export default function Home() {
                 Four steps to your next great mingle<span className="text-brand-coral">.</span>
               </h2>
               <p className="mt-2 text-sm text-muted-foreground md:text-base max-w-xl">
-                From finding an experience you love to connecting double-blind afterward &mdash; no awkwardness, just real rooms.
+                Pick a Mingle, turn up, and only connect afterward when you both say yes.
               </p>
             </div>
             <Link
@@ -265,7 +273,7 @@ export default function Home() {
                   Join in seconds
                 </h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Quick verified sign-up. Private and secure &mdash; zero public PII exposure.
+                  Quick verified sign-up. Your email, phone number, and date of birth stay private.
                 </p>
               </div>
             </div>
@@ -313,7 +321,7 @@ export default function Home() {
                   Show up & mingle
                 </h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Small groups of 6–10. Come solo or bring friends &mdash; everyone is here to connect.
+                  Small groups of 6 to 10. Come on your own or bring friends.
                 </p>
               </div>
             </div>

@@ -260,7 +260,7 @@ function CheckoutContent() {
       }
 
       if (user?.email && cleaned === user.email.toLowerCase()) {
-        toast.error("Seat 1 is already yours — enter your guest's email address.");
+        toast.error("Seat 1 is already yours. Enter your guest's email address.");
         return;
       }
 
@@ -778,7 +778,7 @@ function CheckoutContent() {
                   How many places?
                 </h2>
                 <p className="text-sm text-muted-foreground mb-6">
-                  Come on your own or bring friends &mdash; reserve up to {maxPlaces}{" "}
+                  Come on your own or bring friends: reserve up to {maxPlaces}{" "}
                   {maxPlaces === 1 ? "place" : "places"}.
                 </p>
 
@@ -1091,7 +1091,7 @@ function CheckoutContent() {
                                   <UserPlus className="w-4 h-4 text-brand-blue shrink-0 mt-0.5" />
                                   <div>
                                     <p className="font-bold">
-                                      Not on mingler yet &mdash; invite link ready for {slot.email}
+                                      Not on mingler yet; invite link ready for {slot.email}
                                     </p>
                                     <p className="text-[11px] text-muted-foreground mt-0.5">
                                       As soon as you complete checkout, we&rsquo;ll email{" "}
@@ -1143,7 +1143,7 @@ function CheckoutContent() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {isIdentityVerified
-                            ? "Verified via Stripe Identity — never repeated on future bookings."
+                            ? "Verified via Stripe Identity (never repeated on future bookings)."
                             : "Completed once before your first mingle. Powered by Stripe; no ID images stored by mingler."}
                         </p>
                       </div>
@@ -1180,7 +1180,7 @@ function CheckoutContent() {
                             Mobile Number for Day-of Updates
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Private to mingler &mdash; used only for your 3-hour reminder and urgent event updates.
+                            Private to mingler. Used only for your 3-hour reminder and urgent event updates.
                           </p>
                         </div>
                       </div>
