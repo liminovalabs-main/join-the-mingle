@@ -46,12 +46,21 @@ class CoreEnquiryService:
             message=message,
         )
 
+        from apps.notifications.email_branding import render_plain_text_as_branded_email
+
         to_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'hello@mingler.co.uk')
+        email_subject = f"Venue Partnership Enquiry: {venue_name}"
+        email_body = f"Contact: {contact_name} ({email})\nVenue: {venue_name}\n\n{message}"
         send_mail(
-            subject=f"Venue Partnership Enquiry: {venue_name}",
-            message=f"Contact: {contact_name} ({email})\nVenue: {venue_name}\n\n{message}",
+            subject=email_subject,
+            message=email_body,
             from_email=to_email,
             recipient_list=[to_email],
+            html_message=render_plain_text_as_branded_email(
+                heading=email_subject,
+                text_body=email_body,
+                badge="Partner Venue Enquiry",
+            ),
             fail_silently=True,
         )
         return {'status': 'received', 'id': str(enquiry.id), 'venue_name': venue_name}
@@ -79,12 +88,21 @@ class CoreEnquiryService:
             message=message,
         )
 
+        from apps.notifications.email_branding import render_plain_text_as_branded_email
+
         to_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'hello@mingler.co.uk')
+        email_subject = f"Support Enquiry: {subject}"
+        email_body = f"From: {name or 'Member'} ({email})\n\n{message}"
         send_mail(
-            subject=f"Support Enquiry: {subject}",
-            message=f"From: {name or 'Member'} ({email})\n\n{message}",
+            subject=email_subject,
+            message=email_body,
             from_email=to_email,
             recipient_list=[to_email],
+            html_message=render_plain_text_as_branded_email(
+                heading=email_subject,
+                text_body=email_body,
+                badge="Support Enquiry",
+            ),
             fail_silently=True,
         )
         return {'status': 'received', 'id': str(enquiry.id)}

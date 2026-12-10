@@ -673,12 +673,22 @@ class GroupBookingService:
                 )
                 + f"{invite_url}\n\n— mingler"
             )
+            from apps.notifications.email_branding import render_plain_text_as_branded_email
+
+            html_body = render_plain_text_as_branded_email(
+                heading=subject,
+                text_body=body,
+                badge="Mingle Invitation",
+                cta_label="Complete Seat Payment" if is_split else "Claim Your Seat",
+                cta_url=invite_url,
+            )
             try:
                 send_mail(
                     subject=subject,
                     message=body,
                     from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'hello@mingler.co.uk'),
                     recipient_list=[child.invited_email],
+                    html_message=html_body,
                     fail_silently=True,
                 )
             except Exception as exc:

@@ -418,16 +418,28 @@ class FriendRequestCreateView(APIView):
                     if getattr(sender_profile, 'referral_code', '')
                     else ''
                 )
+                from apps.notifications.email_branding import render_plain_text_as_branded_email
+
+                invite_subject = f"{sender_profile.display_name or 'Your friend'} invited you to join mingler"
+                invite_body = (
+                    f"Hello,\n\n{sender_profile.display_name or 'Your friend'} wants to attend "
+                    f"London Mingles with you on mingler — The Physical Social Network.\n\n"
+                    f"Create your free account here: {frontend_url}/browse{ref_param}\n\n— mingler"
+                )
+                invite_html = render_plain_text_as_branded_email(
+                    heading=invite_subject,
+                    text_body=invite_body,
+                    badge="You're Invited",
+                    cta_label="Join mingler",
+                    cta_url=f"{frontend_url}/browse{ref_param}",
+                )
                 try:
                     send_mail(
-                        subject=f"{sender_profile.display_name or 'Your friend'} invited you to join mingler",
-                        message=(
-                            f"Hello,\n\n{sender_profile.display_name or 'Your friend'} wants to attend "
-                            f"London experiences with you on mingler — The Physical Social Network.\n\n"
-                            f"Create your free account here: {frontend_url}/browse{ref_param}\n\n— mingler"
-                        ),
+                        subject=invite_subject,
+                        message=invite_body,
                         from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'hello@mingler.co.uk'),
                         recipient_list=[target_email],
+                        html_message=invite_html,
                         fail_silently=True,
                     )
                 except Exception:

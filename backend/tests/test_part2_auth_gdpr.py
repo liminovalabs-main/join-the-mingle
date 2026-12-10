@@ -95,9 +95,12 @@ class TestPart2Authentication:
         # Verify dispatched email
         assert len(mail.outbox) == 1
         sent_email = mail.outbox[0]
-        assert 'Verify your Mingler account' in sent_email.subject
+        assert 'verify your mingler account' in sent_email.subject.lower()
         assert 'verify_test@mingler.co.uk' in sent_email.to
         assert otp_record.code in sent_email.body
+        html_alt = next((body for body, mime in sent_email.alternatives if mime == 'text/html'), '')
+        assert 'mingler-logo-transparent.png' in html_alt
+        assert 'text-transform: uppercase' not in html_alt
 
     def test_verify_email_success(self, api_client):
         """Valid 6-digit code verifies user and marks is_email_verified=True."""
@@ -290,7 +293,9 @@ class TestPart2Authentication:
 
         # Check email sent
         assert len(mail.outbox) == 1
-        assert 'Reset your Mingler password' in mail.outbox[0].subject
+        assert 'reset your mingler password' in mail.outbox[0].subject.lower()
+        html_alt = next((body for body, mime in mail.outbox[0].alternatives if mime == 'text/html'), '')
+        assert 'mingler-logo-transparent.png' in html_alt
         assert reset_record.code in mail.outbox[0].body
 
         # Check non-existent email returns 400 Bad Request

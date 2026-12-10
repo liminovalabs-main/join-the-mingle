@@ -56,58 +56,59 @@ The Mingler Team
 https://mingler.co.uk
         """.strip()
 
-        html_content = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <style>
-            body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 30px; color: #111827; }}
-            .card {{ max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e5e7eb; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }}
-            .header {{ background: linear-gradient(135deg, #18181b 0%, #27272a 100%); padding: 32px; text-align: center; color: #ffffff; }}
-            .header h1 {{ margin: 0 0 8px 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }}
-            .badge {{ display: inline-block; background: #10b981; color: white; padding: 4px 12px; border-radius: 9999px; font-size: 13px; font-weight: 600; text-transform: uppercase; }}
-            .content {{ padding: 32px; }}
-            .info-box {{ background: #f3f4f6; border-radius: 8px; padding: 20px; margin: 20px 0; }}
-            .info-row {{ display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }}
-            .info-label {{ color: #6b7280; font-weight: 500; }}
-            .info-value {{ color: #111827; font-weight: 600; text-align: right; }}
-            .cta {{ display: block; text-align: center; background: #2563eb; color: #ffffff !important; text-decoration: none; padding: 14px 24px; border-radius: 8px; font-weight: 600; margin: 24px 0 12px 0; }}
-            .footer {{ text-align: center; padding: 20px; font-size: 12px; color: #9ca3af; }}
-          </style>
-        </head>
-        <body>
-          <div class="card">
-            <div class="header">
-              <span class="badge">Confirmed</span>
-              <h1>You're Going to Mingler!</h1>
-              <p style="margin: 0; opacity: 0.85;">Reference #{str(booking.id)[:8]}</p>
-            </div>
-            <div class="content">
-              <p>Hi <strong>{booking.profile.display_name}</strong>,</p>
-              <p>Get ready for a curated evening of great vibes and new connections in London.</p>
+        from django.utils.html import escape
+        from apps.notifications.email_branding import render_mingler_email
 
-              <div class="info-box">
-                <div class="info-row"><span class="info-label">Experience:</span><span class="info-value">{mingle.title}</span></div>
-                <div class="info-row"><span class="info-label">Date & Time:</span><span class="info-value">{event_date_str} @ {event_time_str}</span></div>
-                <div class="info-row"><span class="info-label">Venue:</span><span class="info-value">{venue_address}</span></div>
-                <div class="info-row"><span class="info-label">Places:</span><span class="info-value">{booking.places_booked} guest(s)</span></div>
-                <div class="info-row" style="margin-bottom:0;"><span class="info-label">Amount Paid:</span><span class="info-value">£{booking.total_amount} GBP</span></div>
-              </div>
-
-              <p style="font-size: 13px; color: #4b5563;">
-                📅 <strong>Calendar invite attached:</strong> Tap the attached <code>mingle-invitation.ics</code> file to immediately add this event to Apple Calendar, Google Calendar, or Outlook.
-              </p>
-
-              <a href="{getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')}/bookings" class="cta">View My Booking on Mingler</a>
-            </div>
-            <div class="footer">
-              Mingler London &bull; Curated Social Experiences &bull; <a href="https://mingler.co.uk" style="color:#6b7280;">mingler.co.uk</a>
-            </div>
-          </div>
-        </body>
-        </html>
-        """.strip()
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'https://mingler.co.uk').rstrip('/')
+        body_html = f"""
+          <p style="color: #374151; line-height: 1.65; font-size: 15px; margin: 0 0 14px;">
+            Hi <strong>{escape(booking.profile.display_name)}</strong>,
+          </p>
+          <p style="color: #4B5563; line-height: 1.65; font-size: 15px; margin: 0 0 22px;">
+            Your place is confirmed! Get ready for great conversation and new connections in London.
+          </p>
+          <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #FBF8F3; border: 1px solid #EAE4DA; border-radius: 12px; margin: 0 0 22px;">
+            <tr><td style="padding: 18px 20px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font-size: 14px;">
+                <tr>
+                  <td style="color: #6B7280; padding: 6px 0;">Mingle</td>
+                  <td style="color: #101B2D; font-weight: 700; text-align: right; padding: 6px 0;">{escape(mingle.title)}</td>
+                </tr>
+                <tr>
+                  <td style="color: #6B7280; padding: 6px 0;">Date &amp; Time</td>
+                  <td style="color: #101B2D; font-weight: 600; text-align: right; padding: 6px 0;">{escape(event_date_str)} &middot; {escape(event_time_str)}</td>
+                </tr>
+                <tr>
+                  <td style="color: #6B7280; padding: 6px 0;">Partner Venue</td>
+                  <td style="color: #101B2D; font-weight: 600; text-align: right; padding: 6px 0;">{escape(venue_address)}</td>
+                </tr>
+                <tr>
+                  <td style="color: #6B7280; padding: 6px 0;">Places</td>
+                  <td style="color: #101B2D; font-weight: 600; text-align: right; padding: 6px 0;">{booking.places_booked} guest(s)</td>
+                </tr>
+                <tr>
+                  <td style="color: #6B7280; padding: 6px 0;">Amount Paid</td>
+                  <td style="color: #101B2D; font-weight: 700; text-align: right; padding: 6px 0;">&pound;{escape(str(booking.total_amount))} GBP</td>
+                </tr>
+                <tr>
+                  <td style="color: #6B7280; padding: 6px 0;">Reference</td>
+                  <td style="color: #101B2D; font-weight: 600; text-align: right; padding: 6px 0;">#{escape(str(booking.id)[:8])}</td>
+                </tr>
+              </table>
+            </td></tr>
+          </table>
+          <p style="font-size: 13px; color: #4B5563; line-height: 1.55; margin: 0;">
+            <strong>Calendar invite attached:</strong> Open the attached <code>mingle-invitation.ics</code> file to add this Mingle directly to Apple Calendar, Google Calendar, or Outlook.
+          </p>
+        """
+        html_content = render_mingler_email(
+            heading="You're going to a Mingle!",
+            body_html=body_html,
+            badge="Booking Confirmed",
+            cta_label="View My Mingles",
+            cta_url=f"{frontend_url}/my-mingler",
+            preheader=f"Booking confirmed for {mingle.title} on {event_date_str}",
+        )
 
         msg = EmailMultiAlternatives(
             subject=subject,
@@ -170,12 +171,23 @@ Cheers,
 The Mingler Team
             """.strip()
 
+            from apps.notifications.email_branding import render_plain_text_as_branded_email
+
+            frontend_url = getattr(settings, 'FRONTEND_URL', 'https://mingler.co.uk').rstrip('/')
+            html_content = render_plain_text_as_branded_email(
+                heading=f"You connected with {matched_profile.display_name}!",
+                text_body=text_content,
+                badge="Mutual Connection",
+                cta_label="View Your Connections",
+                cta_url=f"{frontend_url}/my-mingler",
+            )
             msg = EmailMultiAlternatives(
                 subject=subject,
                 body=text_content,
                 from_email=from_email,
                 to=[recipient],
             )
+            msg.attach_alternative(html_content, "text/html")
             msg.send(fail_silently=True)
 
         logger.info("Dispatched mutual match alert to profiles %s and %s for Connection %s", connection.profile_a.id, connection.profile_b.id, connection.id)

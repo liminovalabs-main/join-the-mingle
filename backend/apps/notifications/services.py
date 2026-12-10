@@ -59,7 +59,13 @@ class NotificationService:
             ).exists():
                 return False
 
+        from apps.notifications.email_branding import render_plain_text_as_branded_email
+
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'mingler <hello@mingler.co.uk>')
+        html_message = render_plain_text_as_branded_email(
+            heading=subject,
+            text_body=text_body,
+        )
         status_val = 'sent'
         error_msg = ''
         try:
@@ -68,6 +74,7 @@ class NotificationService:
                 message=text_body,
                 from_email=from_email,
                 recipient_list=[recipient_email],
+                html_message=html_message,
                 fail_silently=False,
             )
         except Exception as exc:
