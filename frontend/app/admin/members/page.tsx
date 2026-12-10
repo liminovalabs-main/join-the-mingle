@@ -358,7 +358,7 @@ export default function AdminMembersPage() {
                               variant="outline"
                               disabled={busyId === u.id}
                               onClick={() => setSuspendTarget(u)}
-                              className="h-7 rounded-lg text-[11px] font-bold border-amber-300 text-amber-800 hover:bg-amber-50"
+                              className="h-7 rounded-lg text-[11px] font-bold border-brand-coral/40 text-brand-coral hover:bg-brand-coral hover:text-white transition-colors"
                             >
                               Suspend
                             </Button>

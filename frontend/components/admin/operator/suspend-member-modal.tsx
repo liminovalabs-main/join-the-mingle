@@ -108,7 +108,7 @@ export function SuspendMemberModal({
                 Suspend for how many days?
               </label>
               {!permanent && endDateLabel && (
-                <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-semibold text-brand-navy bg-brand-navy/8 border border-brand-navy/15 px-2.5 py-0.5 rounded-full">
                   Until {endDateLabel}
                 </span>
               )}
@@ -157,17 +157,17 @@ export function SuspendMemberModal({
           </div>
 
           {/* 02: Permanent checkbox */}
-          <label className="flex items-start gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/50 p-3.5 cursor-pointer select-none">
+          <label className="flex items-start gap-3 rounded-2xl border border-brand-coral/30 bg-brand-coral/5 p-3.5 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={permanent}
               disabled={submitting}
               onChange={(e) => setPermanent(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-rose-400 accent-brand-coral cursor-pointer"
+              className="mt-0.5 h-4 w-4 rounded border-brand-coral accent-brand-coral cursor-pointer"
             />
             <div className="space-y-0.5">
-              <div className="text-xs font-bold text-rose-900">Suspend permanently</div>
-              <p className="text-[11px] text-rose-800/80 leading-relaxed">
+              <div className="text-xs font-bold text-brand-navy">Suspend permanently</div>
+              <p className="text-[11px] text-brand-navy/75 leading-relaxed">
                 Member will remain suspended indefinitely until an admin manually reactivates their
                 account. Upcoming active bookings and waitlists will be cancelled.
               </p>
@@ -197,7 +197,7 @@ export function SuspendMemberModal({
 
           {/* Live impact preview */}
           <div className="rounded-xl bg-[#FBF8F3] border border-brand-navy/10 px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-brand-navy/80">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 text-brand-coral shrink-0 mt-0.5" />
             <span>
               {permanent ? (
                 <>
@@ -221,24 +221,20 @@ export function SuspendMemberModal({
           </div>
 
           {/* Footer actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-1 border-t border-brand-navy/10">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-brand-navy/10">
             <Button
               type="button"
               variant="outline"
               disabled={submitting}
               onClick={onClose}
-              className="rounded-xl text-xs font-bold h-10 px-4"
+              className="rounded-xl border-brand-navy/20 text-brand-navy text-xs font-bold h-10 px-4"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={!canSubmit}
-              className={`rounded-xl text-xs font-bold h-10 px-5 text-white ${
-                permanent
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-amber-600 hover:bg-amber-700"
-              }`}
+              className="rounded-xl text-xs font-bold h-10 px-5 bg-brand-coral hover:bg-brand-coral/90 text-white shadow-sm shadow-brand-coral/25"
             >
               {submitting ? (
                 <>
