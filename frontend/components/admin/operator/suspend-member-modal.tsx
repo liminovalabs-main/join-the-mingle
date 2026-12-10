@@ -36,8 +36,6 @@ export function SuspendMemberModal({
     }
   }, [member]);
 
-  if (!member) return null;
-
   const validDays = Number.isFinite(days) && days >= 1 && days <= 365 ? Math.floor(days) : 0;
   const canSubmit = !submitting && reason.trim().length > 0 && (permanent || validDays >= 1);
 
@@ -51,6 +49,8 @@ export function SuspendMemberModal({
       year: "numeric",
     });
   }, [permanent, validDays]);
+
+  if (!member) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

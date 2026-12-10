@@ -182,22 +182,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             if (isMobile) closeMobileDrawer();
             setPaletteOpen(true);
           }}
-          className="w-full flex items-center justify-between gap-2 rounded-xl border border-brand-ivory/15 bg-white/5 px-3 py-2 text-xs text-brand-ivory/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between gap-2.5 rounded-xl border border-brand-ivory/15 bg-white/5 px-3.5 py-2.5 text-sm text-brand-ivory/75 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
         >
-          <span className="flex items-center gap-2 truncate">
-            <Search className="w-3.5 h-3.5 text-brand-coral shrink-0" />
+          <span className="flex items-center gap-2.5 truncate">
+            <Search className="w-4 h-4 text-brand-coral shrink-0" />
             <span className="truncate">Quick jump…</span>
           </span>
-          <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-brand-ivory/80">
+          <kbd className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-mono text-brand-ivory/80">
             ⌘K
           </kbd>
         </button>
       )}
 
       {/* Group 1: Read-Only Executive Intelligence */}
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         {(!collapsed || isMobile) && (
-          <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-ivory/45">
+          <p className="px-3.5 pb-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-ivory/50">
             Executive Intelligence
           </p>
         )}
@@ -210,19 +210,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={isMobile ? closeMobileDrawer : undefined}
               title={collapsed && !isMobile ? item.label : undefined}
-              className={`flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all ${
                 active
                   ? "bg-brand-coral text-white shadow-sm shadow-brand-coral/25"
-                  : "text-brand-ivory/75 hover:bg-white/10 hover:text-white"
+                  : "text-brand-ivory/80 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" />
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon className="w-[18px] h-[18px] shrink-0" />
                 {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
               </span>
               {(!collapsed || isMobile) && item.badge ? (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                     active ? "bg-white text-brand-coral" : "bg-amber-400/20 text-amber-300"
                   }`}
                 >
@@ -235,9 +235,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Group 2: Operator Management */}
-      <div className="space-y-1 pt-2 border-t border-brand-ivory/10">
+      <div className="space-y-1.5 pt-3 border-t border-brand-ivory/10">
         {(!collapsed || isMobile) && (
-          <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-ivory/45">
+          <p className="px-3.5 pb-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-ivory/50">
             Operator Management
           </p>
         )}
@@ -250,19 +250,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={isMobile ? closeMobileDrawer : undefined}
               title={collapsed && !isMobile ? item.label : undefined}
-              className={`flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+              className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all ${
                 active
                   ? "bg-brand-coral text-white shadow-sm shadow-brand-coral/25"
-                  : "text-brand-ivory/75 hover:bg-white/10 hover:text-white"
+                  : "text-brand-ivory/80 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" />
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon className="w-[18px] h-[18px] shrink-0" />
                 {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
               </span>
               {(!collapsed || isMobile) && item.badge ? (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                     active ? "bg-white text-brand-coral" : "bg-brand-coral/25 text-brand-coral"
                   }`}
                 >
@@ -282,14 +282,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <aside
         aria-label="Admin Console Navigation"
         className={`hidden lg:flex flex-col shrink-0 bg-brand-navy text-brand-ivory border-r border-brand-ivory/10 transition-all duration-200 sticky top-0 h-dvh ${
-          collapsed ? "w-[76px]" : "w-[264px]"
+          collapsed ? "w-[80px]" : "w-[280px]"
         }`}
       >
         <div className="flex items-center justify-between gap-2 px-4 h-16 border-b border-brand-ivory/10">
           {!collapsed && (
-            <Link href="/admin" className="flex items-center gap-2 min-w-0">
-              <MinglerLogo useImage heightClass="h-6" />
-              <span className="rounded-md bg-brand-coral/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-widest text-brand-coral shrink-0">
+            <Link href="/admin" className="flex items-center gap-2.5 min-w-0">
+              <MinglerLogo useImage heightClass="h-7" />
+              <span className="rounded-md bg-brand-coral/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-brand-coral shrink-0">
                 Admin
               </span>
             </Link>
@@ -298,18 +298,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setCollapsed((c) => !c)}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-lg p-1.5 text-brand-ivory/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer mx-auto lg:mx-0"
+            className="rounded-lg p-2 text-brand-ivory/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer mx-auto lg:mx-0"
           >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {collapsed ? <ChevronRight className="w-[18px] h-[18px]" /> : <ChevronLeft className="w-[18px] h-[18px]" />}
           </button>
         </div>
 
         {renderSidebarLinks(false)}
 
         {/* Sidebar Footer */}
-        <div className="border-t border-brand-ivory/10 p-3 space-y-2">
+        <div className="border-t border-brand-ivory/10 p-3.5 space-y-2.5">
           {!collapsed && (
-            <div className="flex items-center justify-between px-2 py-1 text-[11px] text-brand-ivory/65">
+            <div className="flex items-center justify-between px-2 py-1 text-xs text-brand-ivory/70">
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
@@ -326,30 +326,30 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-brand-ivory/80 hover:text-brand-coral font-semibold"
+                className="inline-flex items-center gap-1 text-brand-ivory/85 hover:text-brand-coral font-semibold"
               >
                 <span>Live Site</span>
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2.5">
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-xs font-bold text-brand-ivory truncate">
+                <p className="text-sm font-bold text-brand-ivory truncate">
                   {profile?.display_name || "Founder Admin"}
                 </p>
-                <p className="text-[10px] text-brand-ivory/55 truncate">{user?.email}</p>
+                <p className="text-xs text-brand-ivory/60 truncate">{user?.email}</p>
               </div>
             )}
             <button
               type="button"
               onClick={handleSignOut}
               title="Sign out of Admin Console"
-              className="rounded-lg p-1.5 text-brand-ivory/70 hover:bg-rose-500/20 hover:text-rose-300 transition-colors cursor-pointer shrink-0 mx-auto lg:mx-0"
+              className="rounded-lg p-2 text-brand-ivory/75 hover:bg-rose-500/20 hover:text-rose-300 transition-colors cursor-pointer shrink-0 mx-auto lg:mx-0"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
