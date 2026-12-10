@@ -184,10 +184,35 @@ class AdminMingleOperatorSerializer(serializers.ModelSerializer):
 
 
 class AdminUserModerationSerializer(serializers.Serializer):
-    """Payload for suspending, blocking, removing, or reactivating a member."""
+    """Payload for suspending (timed or permanent), removing, or reactivating a member."""
 
     action = serializers.ChoiceField(choices=['suspend', 'block', 'remove', 'reactivate'])
     reason = serializers.CharField(required=False, allow_blank=True, default='')
+    duration_days = serializers.IntegerField(
+        min_value=1,
+        max_value=365,
+        required=False,
+        allow_null=True,
+    )
+    permanent = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs):
+        action = attrs.get('action')
+        reason = (attrs.get('reason') or '').strip()
+        duration_days = attrs.get('duration_days')
+        permanent = bool(attrs.get('permanent', False))
+
+        if action == 'suspend':
+            if not reason:
+                raise serializers.ValidationError({
+                    'reason': 'Please enter a message explaining the reason for this suspension.'
+                })
+            if not permanent and duration_days is None:
+                # Backward-compatible default if a legacy caller omits both
+                permanent = True
+                attrs['permanent'] = True
+        attrs['reason'] = reason
+        return attrs
 
 
 class AdminIdentityReviewActionSerializer(serializers.Serializer):

@@ -177,6 +177,8 @@ export interface AdminUserSummary {
   email: string;
   account_status: "active" | "suspended" | "blocked" | "removed";
   account_status_reason: string;
+  suspended_until?: string | null;
+  is_permanent_suspension?: boolean;
   display_name: string;
   identity_status: string;
   mobile_verified?: boolean;

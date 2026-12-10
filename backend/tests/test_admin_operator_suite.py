@@ -355,3 +355,73 @@ class TestAdminOperatorSuite:
                 mingle_id=str(balanced_mingle.id),
                 places_booked=1,
             )
+
+    def test_timed_and_permanent_member_suspension_with_email_and_auto_expiry(
+        self, api_client, admin_user, second_member
+    ):
+        from django.core import mail
+        from django.utils import timezone
+
+        api_client.force_authenticate(user=admin_user)
+
+        # 1. Missing reason on suspend returns 400
+        bad_res = api_client.post(
+            f'/api/v1/admin/users/{second_member.id}/moderate/',
+            {'action': 'suspend', 'duration_days': 7, 'reason': ''},
+            format='json',
+        )
+        assert bad_res.status_code == 400
+
+        # 2. Timed 7-day suspension sets suspended_until & sends branded email with reason
+        mail.outbox.clear()
+        timed_res = api_client.post(
+            f'/api/v1/admin/users/{second_member.id}/moderate/',
+            {
+                'action': 'suspend',
+                'duration_days': 7,
+                'permanent': False,
+                'reason': 'Repeated late cancellations without notice.',
+            },
+            format='json',
+        )
+        assert timed_res.status_code == 200, timed_res.data
+        assert timed_res.data['account_status'] == 'suspended'
+        assert timed_res.data['suspended_until'] is not None
+        assert timed_res.data['is_permanent_suspension'] is False
+
+        assert len(mail.outbox) == 1
+        sent = mail.outbox[0]
+        assert '7 days' in sent.subject
+        assert 'Repeated late cancellations without notice.' in sent.body
+        html_alt = next((b for b, m in sent.alternatives if m == 'text/html'), '')
+        assert 'mingler-logo-transparent.png' in html_alt
+        assert 'Repeated late cancellations without notice.' in html_alt
+
+        # 3. Expired timed suspension auto-lifts on check
+        second_member.refresh_from_db()
+        second_member.suspended_until = timezone.now() - datetime.timedelta(minutes=5)
+        second_member.save(update_fields=['suspended_until'])
+        assert second_member.lift_expired_suspension_if_needed() is True
+        second_member.refresh_from_db()
+        assert second_member.account_status == 'active'
+        assert second_member.is_active is True
+        assert second_member.suspended_until is None
+
+        # 4. Permanent suspension sets suspended_until=None & sends permanent email
+        mail.outbox.clear()
+        perm_res = api_client.post(
+            f'/api/v1/admin/users/{second_member.id}/moderate/',
+            {
+                'action': 'suspend',
+                'permanent': True,
+                'reason': 'Severe violation of community safety rules.',
+            },
+            format='json',
+        )
+        assert perm_res.status_code == 200, perm_res.data
+        assert perm_res.data['account_status'] == 'suspended'
+        assert perm_res.data['suspended_until'] is None
+        assert perm_res.data['is_permanent_suspension'] is True
+        assert len(mail.outbox) == 1
+        assert 'permanently suspended' in mail.outbox[0].subject.lower()
+        assert 'Severe violation of community safety rules.' in mail.outbox[0].body

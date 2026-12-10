@@ -416,6 +416,8 @@ class AdminUserListView(APIView):
                     'email': u.email,
                     'account_status': u.account_status,
                     'account_status_reason': u.account_status_reason,
+                    'suspended_until': u.suspended_until.isoformat() if u.suspended_until else None,
+                    'is_permanent_suspension': u.is_permanent_suspension,
                     'display_name': u.profile.display_name if hasattr(u, 'profile') else '',
                     'identity_status': u.profile.identity_status if hasattr(u, 'profile') else '',
                     'mobile_verified': bool(u.profile.mobile_verified_at) if hasattr(u, 'profile') else False,
@@ -449,6 +451,8 @@ class AdminUserModerateView(APIView):
             action=serializer.validated_data['action'],
             reason=serializer.validated_data.get('reason', ''),
             admin_user=request.user,
+            duration_days=serializer.validated_data.get('duration_days'),
+            permanent=serializer.validated_data.get('permanent', False),
         )
         AdminAuditService.log(
             actor=request.user,
@@ -457,12 +461,19 @@ class AdminUserModerateView(APIView):
             target_id=updated.id,
             target_label=updated.email,
             reason=serializer.validated_data.get('reason', ''),
-            metadata={'account_status': updated.account_status},
+            metadata={
+                'account_status': updated.account_status,
+                'duration_days': serializer.validated_data.get('duration_days'),
+                'permanent': bool(serializer.validated_data.get('permanent', False)),
+                'suspended_until': updated.suspended_until.isoformat() if updated.suspended_until else None,
+            },
         )
         return Response({
             'success': True,
             'user_id': str(updated.id),
             'account_status': updated.account_status,
+            'suspended_until': updated.suspended_until.isoformat() if updated.suspended_until else None,
+            'is_permanent_suspension': updated.is_permanent_suspension,
         })
 
 

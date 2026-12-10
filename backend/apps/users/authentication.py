@@ -7,6 +7,8 @@ class ActiveAccountJWTAuthentication(JWTAuthentication):
 
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
+        if hasattr(user, 'lift_expired_suspension_if_needed'):
+            user.lift_expired_suspension_if_needed()
         if getattr(user, 'account_status', 'active') != 'active':
             raise AuthenticationFailed(
                 'Your account is not active. Please contact support.',

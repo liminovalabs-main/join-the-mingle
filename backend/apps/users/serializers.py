@@ -347,6 +347,20 @@ class UserLoginSerializer(serializers.Serializer):
                 "Your email address is not verified. Please verify your account using the 6-digit code sent to your email before logging in."
             )
 
+        if hasattr(user, 'lift_expired_suspension_if_needed'):
+            user.lift_expired_suspension_if_needed()
+
+        if getattr(user, 'account_status', 'active') in ('suspended', 'blocked'):
+            reason_suffix = f" Reason: {user.account_status_reason}" if user.account_status_reason else ""
+            if user.suspended_until:
+                until_str = user.suspended_until.strftime('%d %B %Y')
+                raise serializers.ValidationError(
+                    f"Your account is suspended until {until_str}.{reason_suffix}"
+                )
+            raise serializers.ValidationError(
+                f"Your account has been permanently suspended.{reason_suffix}"
+            )
+
         if not user.is_active:
             raise serializers.ValidationError("This account has been deactivated.")
 

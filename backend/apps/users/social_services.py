@@ -687,6 +687,8 @@ class SocialAuthService:
 
             if social_account:
                 user = social_account.user
+                if hasattr(user, 'lift_expired_suspension_if_needed'):
+                    user.lift_expired_suspension_if_needed()
                 if getattr(user, 'account_status', 'active') != 'active':
                     raise exceptions.PermissionDenied('This account is not active.')
                 social_account.extra_data = profile_data.extra_data
@@ -713,6 +715,8 @@ class SocialAuthService:
             # 2. Existing user with matching email -> link social account
             existing_user = User.objects.filter(email=resolved_email).first()
             if existing_user:
+                if hasattr(existing_user, 'lift_expired_suspension_if_needed'):
+                    existing_user.lift_expired_suspension_if_needed()
                 if getattr(existing_user, 'account_status', 'active') != 'active':
                     raise exceptions.PermissionDenied('This account is not active.')
                 SocialAccount.objects.create(

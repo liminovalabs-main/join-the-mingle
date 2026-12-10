@@ -32,6 +32,7 @@ import {
 } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
+import { SuspendMemberModal } from "@/components/admin/operator/suspend-member-modal";
 
 export default function AdminMembersPage() {
   const [tab, setTab] = React.useState<"directory" | "kyc" | "referrals">("directory");
@@ -43,7 +44,7 @@ export default function AdminMembersPage() {
   const [rewards, setRewards] = React.useState<ReferralReward[]>([]);
   const [mingles, setMingles] = React.useState<AdminMingleOperatorItem[]>([]);
   const [search, setSearch] = React.useState("");
-  const [moderationReason, setModerationReason] = React.useState("");
+  const [suspendTarget, setSuspendTarget] = React.useState<AdminUserSummary | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
@@ -81,18 +82,38 @@ export default function AdminMembersPage() {
     loadData();
   }, [loadData]);
 
-  const handleModerate = async (
-    u: AdminUserSummary,
-    action: "suspend" | "block" | "remove" | "reactivate"
-  ) => {
+  const handleConfirmSuspend = async (payload: {
+    duration_days?: number;
+    permanent: boolean;
+    reason: string;
+  }) => {
+    if (!suspendTarget) return;
+    setBusyId(suspendTarget.id);
+    try {
+      await moderateAdminUser(suspendTarget.id, "suspend", payload.reason, {
+        duration_days: payload.duration_days,
+        permanent: payload.permanent,
+      });
+      const label = payload.permanent
+        ? "permanently suspended"
+        : `suspended for ${payload.duration_days} ${payload.duration_days === 1 ? "day" : "days"}`;
+      toast.success(
+        `${suspendTarget.display_name || suspendTarget.email} ${label} — notification email sent`
+      );
+      setSuspendTarget(null);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReactivate = async (u: AdminUserSummary) => {
     setBusyId(u.id);
     try {
-      await moderateAdminUser(
-        u.id,
-        action,
-        moderationReason.trim() || `Operator action: ${action}`
-      );
-      toast.success(`Updated ${u.display_name || u.email} -> ${action}`);
+      await moderateAdminUser(u.id, "reactivate", "Reactivated by admin");
+      toast.success(`Reactivated ${u.display_name || u.email} — notification email sent`);
       await loadData();
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err));
@@ -144,10 +165,7 @@ export default function AdminMembersPage() {
   const handleRevokeReward = async (id: string) => {
     setBusyId(id);
     try {
-      await revokeReferralReward(
-        id,
-        moderationReason.trim() || "Revoked by founder admin"
-      );
+      await revokeReferralReward(id, "Revoked by founder admin");
       toast.success("Referral voucher revoked");
       await loadData();
     } catch (err: unknown) {
@@ -245,8 +263,8 @@ export default function AdminMembersPage() {
         </div>
       ) : tab === "directory" ? (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="relative">
+          <div className="rounded-2xl bg-white border border-brand-navy/10 p-4">
+            <div className="relative max-w-md">
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
@@ -255,12 +273,6 @@ export default function AdminMembersPage() {
                 className="w-full h-9 rounded-xl border border-border pl-9 pr-3 text-xs bg-[#FBF8F3]/50"
               />
             </div>
-            <input
-              value={moderationReason}
-              onChange={(e) => setModerationReason(e.target.value)}
-              placeholder="Moderation audit reason (logged to Admin Audit Log)…"
-              className="h-9 rounded-xl border border-brand-navy/15 px-3 text-xs bg-[#FBF8F3]/50"
-            />
           </div>
 
           <div className="overflow-x-auto rounded-3xl border border-brand-navy/10 bg-white shadow-2xs">
@@ -276,81 +288,98 @@ export default function AdminMembersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-stone/20 tabular-nums">
-                {filteredUsers.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#FBF8F3]/60 transition-colors">
-                    <th scope="row" className="px-4 py-3.5 font-semibold text-brand-navy">
-                      <div>{u.display_name || "No Display Name"}</div>
-                      <div className="text-[11px] font-normal text-muted-foreground">{u.email}</div>
-                    </th>
-                    <td className="px-3 py-3.5">
-                      <span className="capitalize font-medium">{u.identity_status}</span>
-                      {u.mobile_verified && (
-                        <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                          SMS✓
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3.5 font-mono text-[11px] text-brand-navy">
-                      {u.referral_code || "—"}
-                    </td>
-                    <td className="px-3 py-3.5 text-right font-semibold">
-                      {u.bookings_count ?? 0}
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          u.account_status === "active"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : u.account_status === "suspended"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-rose-100 text-rose-700"
-                        }`}
-                      >
-                        {u.account_status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+                {filteredUsers.map((u) => {
+                  const isPermanent =
+                    u.is_permanent_suspension ||
+                    u.account_status === "blocked" ||
+                    (u.account_status === "suspended" && !u.suspended_until);
+                  const untilDate = u.suspended_until ? new Date(u.suspended_until) : null;
+                  const daysLeft = untilDate
+                    ? Math.max(1, Math.ceil((untilDate.getTime() - Date.now()) / 86400000))
+                    : null;
+
+                  return (
+                    <tr key={u.id} className="hover:bg-[#FBF8F3]/60 transition-colors">
+                      <th scope="row" className="px-4 py-3.5 font-semibold text-brand-navy">
+                        <div>{u.display_name || "No Display Name"}</div>
+                        <div className="text-[11px] font-normal text-muted-foreground">{u.email}</div>
+                      </th>
+                      <td className="px-3 py-3.5">
+                        <span className="capitalize font-medium">{u.identity_status}</span>
+                        {u.mobile_verified && (
+                          <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                            SMS✓
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3.5 font-mono text-[11px] text-brand-navy">
+                        {u.referral_code || "—"}
+                      </td>
+                      <td className="px-3 py-3.5 text-right font-semibold">
+                        {u.bookings_count ?? 0}
+                      </td>
+                      <td className="px-3 py-3.5">
                         {u.account_status === "active" ? (
-                          <>
+                          <span className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700">
+                            Active
+                          </span>
+                        ) : u.account_status === "removed" ? (
+                          <span className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase bg-gray-100 text-gray-600">
+                            Removed
+                          </span>
+                        ) : isPermanent ? (
+                          <span className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase bg-rose-100 text-rose-700">
+                            Suspended · Permanent
+                          </span>
+                        ) : (
+                          <div className="space-y-0.5">
+                            <span className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                              Suspended · {daysLeft}d left
+                            </span>
+                            {untilDate && (
+                              <div className="text-[10px] text-muted-foreground">
+                                Until{" "}
+                                {untilDate.toLocaleDateString("en-GB", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {u.account_status === "active" ? (
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
                               disabled={busyId === u.id}
-                              onClick={() => handleModerate(u, "suspend")}
-                              className="h-7 rounded-lg text-[11px] font-bold border-amber-300 text-amber-800"
+                              onClick={() => setSuspendTarget(u)}
+                              className="h-7 rounded-lg text-[11px] font-bold border-amber-300 text-amber-800 hover:bg-amber-50"
                             >
                               Suspend
                             </Button>
+                          ) : u.account_status !== "removed" ? (
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
                               disabled={busyId === u.id}
-                              onClick={() => handleModerate(u, "block")}
-                              className="h-7 rounded-lg text-[11px] font-bold border-rose-300 text-rose-700"
+                              onClick={() => handleReactivate(u)}
+                              className="h-7 rounded-lg text-[11px] font-bold border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                             >
-                              Block
+                              <UserCheck className="w-3 h-3 mr-1" />
+                              Reactivate
                             </Button>
-                          </>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busyId === u.id}
-                            onClick={() => handleModerate(u, "reactivate")}
-                            className="h-7 rounded-lg text-[11px] font-bold border-emerald-300 text-emerald-700"
-                          >
-                            <UserCheck className="w-3 h-3 mr-1" />
-                            Reactivate
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -559,6 +588,13 @@ export default function AdminMembersPage() {
           </div>
         </div>
       )}
+
+      <SuspendMemberModal
+        member={suspendTarget}
+        submitting={suspendTarget !== null && busyId === suspendTarget.id}
+        onClose={() => setSuspendTarget(null)}
+        onConfirm={handleConfirmSuspend}
+      />
     </div>
   );
 }

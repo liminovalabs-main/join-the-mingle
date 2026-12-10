@@ -66,6 +66,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         db_index=True,
     )
     account_status_reason = models.TextField(blank=True)
+    suspended_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text='Timestamp when a timed suspension expires. Null means permanent suspension when suspended.',
+    )
     moderated_by = models.ForeignKey(
         'self',
         on_delete=models.SET_NULL,
@@ -89,6 +95,37 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self) -> str:
         return self.email
+
+    @property
+    def is_permanent_suspension(self) -> bool:
+        """True when account is permanently suspended (or legacy blocked)."""
+        if self.account_status == 'blocked':
+            return True
+        return self.account_status == 'suspended' and self.suspended_until is None
+
+    def lift_expired_suspension_if_needed(self) -> bool:
+        """Auto-reactivate a timed suspension once `suspended_until` has passed."""
+        from django.utils import timezone
+
+        if (
+            self.account_status == 'suspended'
+            and self.suspended_until is not None
+            and self.suspended_until <= timezone.now()
+        ):
+            self.account_status = 'active'
+            self.account_status_reason = ''
+            self.suspended_until = None
+            self.is_active = True
+            self.save(
+                update_fields=[
+                    'account_status',
+                    'account_status_reason',
+                    'suspended_until',
+                    'is_active',
+                ]
+            )
+            return True
+        return False
 
 
 class Profile(models.Model):

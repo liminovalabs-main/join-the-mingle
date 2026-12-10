@@ -205,13 +205,29 @@ export async function getAdminUsers(): Promise<{
 export async function moderateAdminUser(
   userId: string,
   action: "suspend" | "block" | "remove" | "reactivate",
-  reason: string = ""
-): Promise<{ success: boolean; user_id: string; account_status: string }> {
+  reason: string = "",
+  options?: { duration_days?: number; permanent?: boolean }
+): Promise<{
+  success: boolean;
+  user_id: string;
+  account_status: string;
+  suspended_until?: string | null;
+  is_permanent_suspension?: boolean;
+}> {
+  const payload: Record<string, unknown> = { action, reason };
+  if (options?.permanent !== undefined) {
+    payload.permanent = options.permanent;
+  }
+  if (!options?.permanent && options?.duration_days !== undefined) {
+    payload.duration_days = options.duration_days;
+  }
   const res = await apiClient.post<{
     success: boolean;
     user_id: string;
     account_status: string;
-  }>(`/admin/users/${userId}/moderate/`, { action, reason });
+    suspended_until?: string | null;
+    is_permanent_suspension?: boolean;
+  }>(`/admin/users/${userId}/moderate/`, payload);
   return res.data;
 }
 

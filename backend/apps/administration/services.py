@@ -131,6 +131,8 @@ class AdminModerationService:
         action: str,
         reason: str,
         admin_user: User,
+        duration_days: Optional[int] = None,
+        permanent: bool = False,
     ) -> User:
         """Apply a moderation action to `target_user`, cascading to upcoming bookings/waitlists."""
         if action not in cls.VALID_ACTIONS:
@@ -147,13 +149,20 @@ class AdminModerationService:
             'reactivate': 'active',
         }
         new_status = status_map[action]
+        from datetime import timedelta
         from django.utils import timezone
         now = timezone.now()
 
+        computed_until = None
+        if action == 'suspend' and not permanent and duration_days:
+            computed_until = now + timedelta(days=int(duration_days))
+
         with transaction.atomic():
             user = User.objects.select_for_update(of=('self',)).select_related('profile').get(id=target_user.id)
+            original_email = user.email
             user.account_status = new_status
-            user.account_status_reason = reason or ''
+            user.account_status_reason = reason or '' if action != 'reactivate' else ''
+            user.suspended_until = computed_until if action == 'suspend' else None
             user.moderated_by = admin_user
             user.moderated_at = now
             user.is_active = new_status == 'active'
@@ -182,7 +191,123 @@ class AdminModerationService:
             if profile and action in ('suspend', 'block', 'remove'):
                 cls._cascade_upcoming_bookings_and_waitlists(profile, now)
 
+        # Dispatch branded member notification email outside the DB lock
+        if action in ('suspend', 'block', 'reactivate') and original_email and '@anonymized.mingler.co.uk' not in original_email:
+            cls._send_moderation_email(
+                user=user,
+                recipient_email=original_email,
+                action=action,
+                reason=reason or '',
+                duration_days=duration_days if (action == 'suspend' and not permanent) else None,
+                suspended_until=computed_until,
+                permanent=(action == 'block') or (action == 'suspend' and (permanent or not duration_days)),
+            )
+
         return user
+
+    @classmethod
+    def _send_moderation_email(
+        cls,
+        *,
+        user: User,
+        recipient_email: str,
+        action: str,
+        reason: str,
+        duration_days: Optional[int],
+        suspended_until,
+        permanent: bool,
+    ) -> None:
+        """Send a branded HTML email informing the member of their account status change."""
+        from django.conf import settings
+        from django.core.mail import send_mail
+        from django.utils.html import escape
+        from apps.notifications.email_branding import render_mingler_email
+
+        profile = getattr(user, 'profile', None)
+        display_name = (profile.display_name if profile and profile.display_name else 'there')
+        from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'mingler <hello@mingler.co.uk>')
+
+        if action == 'reactivate':
+            subject = 'Your mingler account has been reactivated'
+            plain_body = (
+                f"Hi {display_name},\n\n"
+                "Good news — your mingler account has been reactivated. You can now sign in and join upcoming Mingles in London.\n\n"
+                "— The mingler Team\nhttps://mingler.co.uk"
+            )
+            html_body = render_mingler_email(
+                heading='Your account is active again',
+                badge='Account Reactivated',
+                body_html=(
+                    f'<p style="color:#374151;line-height:1.65;font-size:15px;margin:0 0 16px;">'
+                    f'Hi <strong>{escape(display_name)}</strong>,</p>'
+                    f'<p style="color:#4B5563;line-height:1.65;font-size:15px;margin:0 0 16px;">'
+                    f'Your mingler account has been reactivated. You can sign back in and book upcoming Mingles whenever you are ready.</p>'
+                ),
+                cta_label='Explore Mingles',
+                cta_url=f"{getattr(settings, 'FRONTEND_URL', 'https://mingler.co.uk').rstrip('/')}/browse",
+            )
+        else:
+            if permanent or not suspended_until:
+                subject = 'Important notice: Your mingler account has been permanently suspended'
+                duration_summary = 'permanently suspended'
+                badge_text = 'Permanent Suspension'
+                heading_text = 'Your mingler account has been permanently suspended'
+                timeframe_html = (
+                    '<p style="color:#4B5563;line-height:1.65;font-size:15px;margin:0 0 18px;">'
+                    'Your mingler account has been <strong>permanently suspended</strong> by our Trust &amp; Safety team.'
+                    '</p>'
+                )
+            else:
+                until_str = suspended_until.strftime('%d %B %Y')
+                day_label = '1 day' if duration_days == 1 else f'{duration_days} days'
+                subject = f'Notice: Your mingler account has been suspended for {day_label}'
+                duration_summary = f'suspended for {day_label} (until {until_str})'
+                badge_text = f'Suspended · {day_label}'
+                heading_text = f'Account suspended for {day_label}'
+                timeframe_html = (
+                    f'<p style="color:#4B5563;line-height:1.65;font-size:15px;margin:0 0 18px;">'
+                    f'Your mingler account has been temporarily suspended for <strong>{escape(day_label)}</strong> '
+                    f'(until <strong>{escape(until_str)}</strong>). Your access will be restored automatically once this period ends.'
+                    f'</p>'
+                )
+
+            reason_text = reason.strip() or 'Community guidelines review.'
+            plain_body = (
+                f"Hi {display_name},\n\n"
+                f"Your mingler account has been {duration_summary}.\n\n"
+                f"Message from the mingler team:\n{reason_text}\n\n"
+                "If you believe this was in error or have questions, please contact hello@mingler.co.uk.\n\n"
+                "— The mingler Team"
+            )
+            html_body = render_mingler_email(
+                heading=heading_text,
+                badge=badge_text,
+                body_html=(
+                    f'<p style="color:#374151;line-height:1.65;font-size:15px;margin:0 0 14px;">'
+                    f'Hi <strong>{escape(display_name)}</strong>,</p>'
+                    f'{timeframe_html}'
+                    f'<div style="background-color:#FBF8F3;border-left:4px solid #FF5C62;border-radius:8px;padding:16px 18px;margin:0 0 20px;">'
+                    f'<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#7A828E;margin-bottom:6px;">Message from the mingler team</div>'
+                    f'<div style="color:#101B2D;font-size:14px;line-height:1.6;">{escape(reason_text).replace(chr(10), "<br />")}</div>'
+                    f'</div>'
+                    f'<p style="color:#6B7280;font-size:13px;line-height:1.55;margin:0;">'
+                    f'If you have any questions or believe this was in error, please reply to '
+                    f'<a href="mailto:hello@mingler.co.uk" style="color:#5478A8;text-decoration:none;">hello@mingler.co.uk</a>.'
+                    f'</p>'
+                ),
+            )
+
+        try:
+            send_mail(
+                subject=subject,
+                message=plain_body,
+                from_email=from_email,
+                recipient_list=[recipient_email],
+                html_message=html_body,
+                fail_silently=True,
+            )
+        except Exception as exc:
+            logger.warning('Failed to dispatch moderation email to %s: %s', recipient_email, exc)
 
     @classmethod
     def _cascade_upcoming_bookings_and_waitlists(cls, profile, now) -> None:
