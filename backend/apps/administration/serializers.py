@@ -160,6 +160,8 @@ class AdminMingleOperatorSerializer(serializers.ModelSerializer):
             'hero_image',
             'status',
             'is_curated',
+            'curated_margin_type',
+            'curated_margin_value',
             'booking_fee_enabled',
             'referral_earn_enabled',
             'referral_redeem_enabled',
@@ -181,6 +183,15 @@ class AdminMingleOperatorSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'venue_name', 'created_at', 'updated_at']
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        hero = getattr(instance, 'hero_image', None)
+        if hero:
+            raw = str(hero)
+            if raw.startswith(('http://', 'https://', '/')):
+                ret['hero_image'] = raw
+        return ret
 
 
 class AdminUserModerationSerializer(serializers.Serializer):

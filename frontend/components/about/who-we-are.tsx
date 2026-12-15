@@ -20,7 +20,7 @@ export function WhoWeAre() {
           We&rsquo;ve been good friends since we were 15.
         </p>
         <p>
-          We&rsquo;re Meriam and KJ, and friendship has always been a big part of our lives. We&rsquo;re lucky to have a close circle of friends, many of whom we&rsquo;ve known since we were young. We know how much those connections matter.
+          We&rsquo;re Meriam and Karim, and friendship has always been a big part of our lives. We&rsquo;re lucky to have a close circle of friends, many of whom we&rsquo;ve known since we were young. We know how much those connections matter.
         </p>
         <p>
           But even with a wonderful circle of friends, there are always new things to try and new people to enjoy them with. Through different stages of life, it&rsquo;s easy to fall into the same routine: the same plans, the same places, the same faces. We created mingler to make those connections happen naturally, in a community built on trust and shared experiences.
@@ -44,7 +44,7 @@ export function WhoWeAre() {
 
       <div className="mt-8 pt-6 border-t border-border/60">
         <p className="font-serif italic text-2xl sm:text-3xl text-brand-navy">
-          Meriam &amp; KJ
+          Meriam &amp; Karim
         </p>
       </div>
     </div>

@@ -1,11 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Save, X } from "lucide-react";
+import { Loader2, Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { AdminVenueItem } from "@/types/admin";
-import { createAdminVenue, updateAdminVenue } from "@/lib/api/admin";
+import {
+  createAdminCategory,
+  createAdminVenue,
+  updateAdminVenue,
+} from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
+import {
+  invalidatePlatformConfigCache,
+  usePlatformConfig,
+} from "@/hooks/use-platform-config";
 import { AdminImageUploadField } from "@/components/admin/operator/admin-image-upload-field";
 import { Button } from "@/components/ui/button";
 
@@ -23,11 +31,16 @@ export function VenueEditorDrawer({
   onSaved,
 }: VenueEditorDrawerProps) {
   const isEdit = Boolean(venue);
+  const { config: platformConfig, refresh: refreshPlatformConfig } = usePlatformConfig();
   const [saving, setSaving] = React.useState(false);
   const [heroImageFile, setHeroImageFile] = React.useState<File | null>(null);
+  const [addingCategory, setAddingCategory] = React.useState(false);
+  const [newCategoryName, setNewCategoryName] = React.useState("");
+  const [creatingCategory, setCreatingCategory] = React.useState(false);
+
   const [form, setForm] = React.useState({
     name: "",
-    category: "Wine Bar",
+    category: "Arts & Culture",
     area: "Soho",
     address: "",
     postcode: "",
@@ -36,13 +49,23 @@ export function VenueEditorDrawer({
     description: "",
   });
 
+  const categoryLabels = React.useMemo(() => {
+    const labels = (platformConfig.categories || []).map((c) => c.label);
+    if (form.category && !labels.includes(form.category)) {
+      labels.push(form.category);
+    }
+    return Array.from(new Set(labels));
+  }, [platformConfig.categories, form.category]);
+
   React.useEffect(() => {
     if (!open) return;
     setHeroImageFile(null);
+    setAddingCategory(false);
+    setNewCategoryName("");
     if (venue) {
       setForm({
         name: venue.name || "",
-        category: venue.category || "Wine Bar",
+        category: venue.category || "Arts & Culture",
         area: venue.area || "",
         address: venue.address || "",
         postcode: venue.postcode || "",
@@ -53,7 +76,7 @@ export function VenueEditorDrawer({
     } else {
       setForm({
         name: "",
-        category: "Wine Bar",
+        category: platformConfig.categories?.[0]?.label || "Arts & Culture",
         area: "Soho",
         address: "",
         postcode: "",
@@ -62,9 +85,28 @@ export function VenueEditorDrawer({
         description: "",
       });
     }
-  }, [open, venue]);
+  }, [open, venue, platformConfig.categories]);
 
   if (!open) return null;
+
+  const handleAddCategory = async () => {
+    const label = newCategoryName.trim();
+    if (!label) return;
+    setCreatingCategory(true);
+    try {
+      const res = await createAdminCategory(label);
+      invalidatePlatformConfigCache();
+      await refreshPlatformConfig();
+      setForm((prev) => ({ ...prev, category: res.category.label }));
+      setNewCategoryName("");
+      setAddingCategory(false);
+      toast.success(`Category "${res.category.label}" added and synced across Mingler`);
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,6 +139,7 @@ export function VenueEditorDrawer({
         await createAdminVenue(requestBody);
         toast.success(`Created partner venue "${form.name}"`);
       }
+      invalidatePlatformConfigCache();
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -137,7 +180,7 @@ export function VenueEditorDrawer({
           {/* Venue Cover Photo Upload */}
           <AdminImageUploadField
             label="Venue Cover Photo"
-            helperText="Shown on Partner Venue cards and venue detail pages (JPG, PNG, or WebP, max 5 MB)."
+            helperText="Shown on Partner Venue cards and auto-populated when creating Mingles for this venue (JPG, PNG, or WebP, max 5 MB)."
             existingUrl={venue?.hero_image}
             file={heroImageFile}
             onChange={setHeroImageFile}
@@ -154,20 +197,64 @@ export function VenueEditorDrawer({
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Category</span>
-                <input
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-brand-navy">Category</span>
+                  <button
+                    type="button"
+                    onClick={() => setAddingCategory((prev) => !prev)}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-bold text-brand-coral hover:underline cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    {addingCategory ? "Close" : "New category"}
+                  </button>
+                </div>
+                <select
+                  aria-label="Venue category"
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
-                />
-              </label>
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40 font-medium"
+                >
+                  {categoryLabels.map((label) => (
+                    <option key={label} value={label}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                {addingCategory && (
+                  <div className="flex gap-1.5 pt-1">
+                    <input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCategory();
+                        }
+                      }}
+                      placeholder="e.g. Pottery & Ceramics"
+                      className="flex-1 h-8 rounded-lg border border-border px-2.5 text-xs bg-white"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={creatingCategory || !newCategoryName.trim()}
+                      onClick={handleAddCategory}
+                      className="h-8 rounded-lg bg-brand-coral hover:bg-brand-coral/90 text-white text-[11px] font-bold px-2.5 shrink-0"
+                    >
+                      {creatingCategory ? "…" : "Add"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               <label className="block space-y-1">
                 <span className="text-[11px] font-bold text-brand-navy">London Area</span>
                 <input
                   value={form.area}
                   onChange={(e) => setForm({ ...form, area: e.target.value })}
+                  placeholder="e.g. Battersea Power Station"
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 />
               </label>

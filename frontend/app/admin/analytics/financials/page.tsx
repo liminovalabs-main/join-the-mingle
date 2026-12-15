@@ -68,7 +68,8 @@ export default function AdminFinancialsPage() {
       ["Venue Commission (Platform)", financials.venue_commission],
       ["Venue Payout Owed", financials.venue_payout_owed],
       ["Platform Gross Revenue", financials.platform_gross_revenue],
-      ["Stripe Processing Fees", financials.stripe_fees],
+      ["Stripe Payment Processing Fees", financials.stripe_processing_fees ?? financials.stripe_fees],
+      ["Stripe Identity Verification Fees", financials.stripe_identity_fees ?? "0.00"],
       ["UK Output VAT", financials.output_vat],
       ["Net Contribution", financials.net_contribution],
     ];

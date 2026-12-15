@@ -3,8 +3,10 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
+import { usePlatformConfig } from "@/hooks/use-platform-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneNumberInput } from "@/components/ui/phone-number-input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -69,6 +71,7 @@ export interface ProfileEditorProps {
 
 export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileEditorProps = {}) {
   const { profile, updateProfile, refreshProfile, initiateSocialAuth } = useAuth();
+  const { config: platformConfig } = usePlatformConfig();
 
   const [displayName, setDisplayName] = React.useState(profile?.display_name || "");
   const [legalFirstName, setLegalFirstName] = React.useState(profile?.legal_first_name || "");
@@ -357,14 +360,16 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
       .toUpperCase();
   };
 
-  // Live Profile Readiness Score (reflects all key profile milestones as the user edits)
+  // Live Profile Readiness Score (reflects all active profile milestones as the user edits)
   const readinessItems = [
     { label: "Display name", done: displayName.trim().length >= 2 },
     { label: "Gender", done: Boolean(gender) },
     { label: "Photo", done: Boolean(photoPreview || photo) },
     { label: "Short bio", done: bio.trim().length >= 5 },
     { label: "Interests", done: interests.length >= 1 },
-    { label: "Identity verified", done: profile?.identity_status === "verified" },
+    ...(platformConfig.require_identity_verification
+      ? [{ label: "Identity verified", done: profile?.identity_status === "verified" }]
+      : []),
   ];
   const completedCount = readinessItems.filter((i) => i.done).length;
   const readinessPct = Math.round((completedCount / readinessItems.length) * 100);
@@ -658,8 +663,9 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
                   Private Verification Details
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Kept strictly private. Used only for your one-time Stripe Identity check and
-                  day-of mingle SMS updates.
+                  {platformConfig.require_identity_verification
+                    ? "Kept strictly private. Used only for your one-time Stripe Identity check and day-of mingle SMS updates."
+                    : "Kept strictly private. Used only for age confirmation and day-of mingle arrival updates."}
                 </p>
               </div>
             </div>
@@ -667,7 +673,7 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
               <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[11px] font-bold shrink-0">
                 <CheckCircle2 className="w-3 h-3 mr-1" /> Identity Verified
               </Badge>
-            ) : (
+            ) : platformConfig.require_identity_verification ? (
               <Button
                 type="button"
                 size="sm"
@@ -678,7 +684,7 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
               >
                 Verify Identity
               </Button>
-            )}
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -728,18 +734,18 @@ export function ProfileEditor({ compactSettingsInSeparateTab = false }: ProfileE
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                UK Mobile Number (Private)
+                Mobile Number (Private)
               </label>
-              <Input
-                type="tel"
+              <PhoneNumberInput
                 value={mobileNumber}
-                onChange={(e) => setMobileNumber(e.target.value)}
-                placeholder="+447700900123"
+                onChange={setMobileNumber}
+                placeholder="7700 900123"
+                ariaLabel="Mobile number"
               />
               <p className="text-[11px] text-muted-foreground">
                 {profile?.mobile_verified_at
                   ? "✓ Mobile verified (editing requires a fresh 6-digit SMS check at checkout)."
-                  : "Verified via 6-digit SMS at your first checkout."}
+                  : "Used only for urgent day-of arrival updates."}
               </p>
             </div>
           </div>

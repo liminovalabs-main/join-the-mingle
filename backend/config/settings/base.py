@@ -292,7 +292,10 @@ TWILIO_FROM_NUMBER = os.environ.get('TWILIO_FROM_NUMBER', '')
 TWILIO_VERIFY_SERVICE_SID = os.environ.get('TWILIO_VERIFY_SERVICE_SID', '')
 ALLOWED_SMS_COUNTRY_CODES = [
     code.strip()
-    for code in os.environ.get('ALLOWED_SMS_COUNTRY_CODES', '+44').split(',')
+    for code in os.environ.get(
+        'ALLOWED_SMS_COUNTRY_CODES',
+        '+44,+1,+33,+34,+39,+49,+353,+31,+32,+41,+46,+47,+45,+351,+48,+61,+64,+65,+91,+971,+880',
+    ).split(',')
     if code.strip()
 ]
 

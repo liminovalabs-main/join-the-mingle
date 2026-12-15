@@ -93,8 +93,11 @@ class AnalyticsService:
             ticket_val = (b.unit_price or Decimal('0.00')) * (b.places_booked or 1)
             fee_val = b.booking_fee or Decimal('0.00')
             discount_val = b.discount_amount or Decimal('0.00')
-            comm_rate = b.commission_rate_snapshot or Decimal('0.00')
-            comm_val = ticket_val * (comm_rate / Decimal('100'))
+            if getattr(b, 'commission_amount_snapshot', None) is not None:
+                comm_val = b.commission_amount_snapshot
+            else:
+                comm_rate = b.commission_rate_snapshot or Decimal('0.00')
+                comm_val = ticket_val * (comm_rate / Decimal('100'))
 
             gross_ticket_value += ticket_val
             fee_revenue += fee_val
@@ -125,10 +128,30 @@ class AnalyticsService:
         if experience_type:
             payment_qs = payment_qs.filter(booking__mingle__experience_type=experience_type)
 
-        stripe_fees = Decimal('0.00')
+        stripe_processing_fees = Decimal('0.00')
         for p in payment_qs:
-            stripe_fees += (p.amount_captured * Decimal('0.015')) + Decimal('0.20')
+            stripe_processing_fees += (p.amount_captured * Decimal('0.015')) + Decimal('0.20')
 
+        # One-time Stripe Identity verification fees (platform-level cost per verified member)
+        from apps.administration.services import PlatformSettingService
+        from apps.users.models import Profile
+
+        unit_id_fee_raw = PlatformSettingService.get_setting('stripe_identity_unit_fee', '1.50')
+        try:
+            stripe_identity_unit_fee = Decimal(str(unit_id_fee_raw))
+        except Exception:
+            stripe_identity_unit_fee = Decimal('1.50')
+
+        stripe_identity_checks_count = 0
+        stripe_identity_fees = Decimal('0.00')
+        if mingle is None and not venue_id and not experience_type:
+            id_qs = Profile.objects.filter(identity_verified_at__isnull=False)
+            if cutoff is not None:
+                id_qs = id_qs.filter(identity_verified_at__date__gte=cutoff)
+            stripe_identity_checks_count = id_qs.count()
+            stripe_identity_fees = stripe_identity_unit_fee * stripe_identity_checks_count
+
+        stripe_fees = stripe_processing_fees + stripe_identity_fees
         venue_payout_owed = gross_ticket_value - venue_commission
         platform_gross_revenue = fee_revenue + venue_commission - referral_discount_cost
         net_contribution = platform_gross_revenue - stripe_fees - output_vat
@@ -140,7 +163,8 @@ class AnalyticsService:
             {'step': 'Booking Fees', 'amount': float(_q2(fee_revenue)), 'kind': 'revenue'},
             {'step': 'Referral Discounts', 'amount': -float(_q2(referral_discount_cost)), 'kind': 'deduction'},
             {'step': 'Platform Gross', 'amount': float(_q2(platform_gross_revenue)), 'kind': 'subtotal'},
-            {'step': 'Stripe Fees', 'amount': -float(_q2(stripe_fees)), 'kind': 'deduction'},
+            {'step': 'Stripe Checkout Fees', 'amount': -float(_q2(stripe_processing_fees)), 'kind': 'deduction'},
+            {'step': 'Stripe Identity Fees', 'amount': -float(_q2(stripe_identity_fees)), 'kind': 'deduction'},
             {'step': 'Output VAT', 'amount': -float(_q2(output_vat)), 'kind': 'deduction'},
             {'step': 'Net Contribution', 'amount': float(_q2(net_contribution)), 'kind': 'net'},
         ]
@@ -152,6 +176,10 @@ class AnalyticsService:
             'venue_commission': str(_q2(venue_commission)),
             'venue_payout_owed': str(_q2(venue_payout_owed)),
             'platform_gross_revenue': str(_q2(platform_gross_revenue)),
+            'stripe_processing_fees': str(_q2(stripe_processing_fees)),
+            'stripe_identity_fees': str(_q2(stripe_identity_fees)),
+            'stripe_identity_checks_count': stripe_identity_checks_count,
+            'stripe_identity_unit_fee': str(_q2(stripe_identity_unit_fee)),
             'stripe_fees': str(_q2(stripe_fees)),
             'output_vat': str(_q2(output_vat)),
             'net_contribution': str(_q2(net_contribution)),
@@ -299,8 +327,11 @@ class AnalyticsService:
             ticket_val = (b.unit_price or Decimal('0.00')) * (b.places_booked or 1)
             fee_val = b.booking_fee or Decimal('0.00')
             discount_val = b.discount_amount or Decimal('0.00')
-            comm_rate = b.commission_rate_snapshot or Decimal('0.00')
-            comm_val = ticket_val * (comm_rate / Decimal('100'))
+            if getattr(b, 'commission_amount_snapshot', None) is not None:
+                comm_val = b.commission_amount_snapshot
+            else:
+                comm_rate = b.commission_rate_snapshot or Decimal('0.00')
+                comm_val = ticket_val * (comm_rate / Decimal('100'))
             plat_gross = fee_val + comm_val - discount_val
             est_stripe = ((ticket_val + fee_val - discount_val) * Decimal('0.015')) + Decimal('0.20')
             est_net = plat_gross - est_stripe
@@ -669,8 +700,11 @@ class AnalyticsService:
             if not vid:
                 continue
             ticket_val = (b.unit_price or Decimal('0.00')) * (b.places_booked or 1)
-            comm_rate = b.commission_rate_snapshot if b.commission_rate_snapshot is not None else Decimal('0.00')
-            comm_val = ticket_val * (comm_rate / Decimal('100'))
+            if getattr(b, 'commission_amount_snapshot', None) is not None:
+                comm_val = b.commission_amount_snapshot
+            else:
+                comm_rate = b.commission_rate_snapshot if b.commission_rate_snapshot is not None else Decimal('0.00')
+                comm_val = ticket_val * (comm_rate / Decimal('100'))
             entry = venue_fin_map[vid]
             entry['gross_ticket_value'] += ticket_val
             entry['venue_commission'] += comm_val

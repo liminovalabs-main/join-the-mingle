@@ -12,12 +12,17 @@ const FAQS: FAQItem[] = [
   {
     question: "Can I come on my own?",
     answer:
-      "Yes, absolutely! Over 70% of minglers attend solo. Our partner venues set aside dedicated tables for groups of 6–10, and the entire format is designed so you feel comfortable and welcomed the moment you arrive. No awkward forced games or name badges.",
+      "Yes, absolutely! Over 70% of minglers attend solo. Our partner venues set aside dedicated tables for groups of 6–10, and most of our mingles are hosted by a member of the mingler team so you feel welcomed the moment you arrive.",
+  },
+  {
+    question: "How do you keep mingles safe and welcoming?",
+    answer:
+      "Safety and comfort are our top priority. Every partner venue is personally vetted by our founders, most mingles are hosted by a member of the mingler team, and your email, mobile number, and exact date of birth are never shared with other attendees.",
   },
   {
     question: "How does connecting after a mingle work?",
     answer:
-      "After the experience ends, open your dashboard to review your fellow attendees. Privately tap the people you'd enjoy seeing again. Only when two attendees mutually select each other are they connected, and social links (Instagram handle, LinkedIn) revealed. If you pick someone and they don't pick back, they will never know.",
+      "After the experience ends, open My Mingler to privately select the attendees you'd enjoy seeing again. Once it's mutual, you're connected so you can mingle again, invite each other to new mingles, and see which other mingles you're attending. If you pick someone and they don't pick back, they will never know.",
   },
   {
     question: "How are mingles curated?",

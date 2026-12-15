@@ -3,6 +3,9 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CheckCircle2,
   Copy,
   Edit3,
@@ -47,6 +50,8 @@ function AdminMinglesWorkspace() {
   const [venues, setVenues] = React.useState<AdminVenueItem[]>([]);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("");
+  const [sortBy, setSortBy] = React.useState<"date" | "status" | "price">("date");
+  const [sortDir, setSortDir] = React.useState<"asc" | "desc">("desc");
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
@@ -117,16 +122,50 @@ function AdminMinglesWorkspace() {
     }
   };
 
-  const filtered = mingles.filter((m) => {
-    if (statusFilter && m.status !== statusFilter) return false;
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return (
-      m.title.toLowerCase().includes(q) ||
-      (m.venue_name || "").toLowerCase().includes(q) ||
-      m.experience_type.toLowerCase().includes(q)
-    );
-  });
+  const toggleSort = (col: "date" | "status" | "price") => {
+    if (sortBy === col) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(col);
+      setSortDir(col === "price" ? "asc" : "desc");
+    }
+  };
+
+  const filtered = React.useMemo(() => {
+    const list = mingles.filter((m) => {
+      if (statusFilter && m.status !== statusFilter) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        m.title.toLowerCase().includes(q) ||
+        (m.venue_name || "").toLowerCase().includes(q) ||
+        m.experience_type.toLowerCase().includes(q)
+      );
+    });
+
+    const STATUS_ORDER: Record<string, number> = {
+      published: 1,
+      approved: 2,
+      submitted: 3,
+      draft: 4,
+      completed: 5,
+      cancelled: 6,
+    };
+
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "date") {
+        const aKey = `${a.event_date || ""}T${a.start_time || "00:00"}`;
+        const bKey = `${b.event_date || ""}T${b.start_time || "00:00"}`;
+        cmp = aKey.localeCompare(bKey);
+      } else if (sortBy === "price") {
+        cmp = parseFloat(String(a.ticket_price || "0")) - parseFloat(String(b.ticket_price || "0"));
+      } else if (sortBy === "status") {
+        cmp = (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99);
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  }, [mingles, statusFilter, search, sortBy, sortDir]);
 
   return (
     <div className="space-y-6 text-left">
@@ -218,6 +257,25 @@ function AdminMinglesWorkspace() {
               <option value="submitted">Submitted</option>
               <option value="cancelled">Cancelled</option>
             </select>
+            <select
+              aria-label="Sort mingles"
+              value={`${sortBy}:${sortDir}`}
+              onChange={(e) => {
+                const [col, dir] = e.target.value.split(":") as [
+                  "date" | "status" | "price",
+                  "asc" | "desc"
+                ];
+                setSortBy(col);
+                setSortDir(dir);
+              }}
+              className="h-9 rounded-xl border border-border px-3 text-xs font-semibold bg-[#FBF8F3]/50"
+            >
+              <option value="date:desc">Date: Latest first</option>
+              <option value="date:asc">Date: Earliest first</option>
+              <option value="status:asc">Status: Active first</option>
+              <option value="price:asc">Price: Low to High</option>
+              <option value="price:desc">Price: High to Low</option>
+            </select>
           </div>
 
           {loading ? (
@@ -230,9 +288,60 @@ function AdminMinglesWorkspace() {
                 <thead className="border-b border-brand-stone/30 bg-[#FBF8F3] text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3.5 font-bold text-brand-navy">Mingle &amp; Venue</th>
-                    <th className="px-3 py-3.5">Date</th>
-                    <th className="px-3 py-3.5">Status</th>
-                    <th className="px-3 py-3.5 text-right">Price</th>
+                    <th className="px-3 py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("date")}
+                        className="inline-flex items-center gap-1 font-bold uppercase tracking-wider hover:text-brand-navy cursor-pointer"
+                      >
+                        <span>Date</span>
+                        {sortBy === "date" ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp className="w-3 h-3 text-brand-coral" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-brand-coral" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 opacity-50" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="px-3 py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("status")}
+                        className="inline-flex items-center gap-1 font-bold uppercase tracking-wider hover:text-brand-navy cursor-pointer"
+                      >
+                        <span>Status</span>
+                        {sortBy === "status" ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp className="w-3 h-3 text-brand-coral" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-brand-coral" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 opacity-50" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="px-3 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("price")}
+                        className="inline-flex items-center justify-end gap-1 font-bold uppercase tracking-wider hover:text-brand-navy cursor-pointer ml-auto"
+                      >
+                        <span>Price</span>
+                        {sortBy === "price" ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp className="w-3 h-3 text-brand-coral" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-brand-coral" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 opacity-50" />
+                        )}
+                      </button>
+                    </th>
                     <th className="px-3 py-3.5 text-right">Cap / Min</th>
                     <th className="px-3 py-3.5">Flags</th>
                     <th className="px-4 py-3.5 text-right">Actions</th>

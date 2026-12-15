@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -20,6 +21,7 @@ import {
   getSystemHealth,
   updatePlatformSetting,
 } from "@/lib/api/admin";
+import { invalidatePlatformConfigCache } from "@/hooks/use-platform-config";
 import { extractErrorMessage } from "@/lib/api/client";
 import { PlatformCommissionCard } from "@/components/admin/platform-commission-card";
 import { Button } from "@/components/ui/button";
@@ -38,7 +40,11 @@ export default function AdminSettingsPage() {
   const [feeInput, setFeeInput] = React.useState("2.00");
   const [vatRegistered, setVatRegistered] = React.useState(false);
   const [vatRateInput, setVatRateInput] = React.useState("20.00");
+  const [requireIdGate, setRequireIdGate] = React.useState(false);
+  const [requireSmsGate, setRequireSmsGate] = React.useState(true);
+  const [idUnitFeeInput, setIdUnitFeeInput] = React.useState("1.50");
   const [savingCommercial, setSavingCommercial] = React.useState(false);
+  const [savingGateKey, setSavingGateKey] = React.useState<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
@@ -56,6 +62,13 @@ export default function AdminSettingsPage() {
         setFeeInput(String(commRes.settings.booking_fee ?? "2.00"));
         setVatRegistered(Boolean(commRes.settings.vat_registered));
         setVatRateInput(String(commRes.settings.vat_rate ?? "20.00"));
+        setRequireIdGate(Boolean(commRes.settings.require_identity_verification));
+        setRequireSmsGate(
+          commRes.settings.require_sms_verification === undefined
+            ? true
+            : Boolean(commRes.settings.require_sms_verification)
+        );
+        setIdUnitFeeInput(String(commRes.settings.stripe_identity_unit_fee ?? "1.50"));
       }
       setHealth(healthRes);
       setAuditLogs(auditRes.results || []);
@@ -74,13 +87,43 @@ export default function AdminSettingsPage() {
         updatePlatformSetting("booking_fee", Number(feeInput).toFixed(2), "Updated via Admin Settings"),
         updatePlatformSetting("vat_registered", vatRegistered, "Updated via Admin Settings"),
         updatePlatformSetting("vat_rate", Number(vatRateInput).toFixed(2), "Updated via Admin Settings"),
+        updatePlatformSetting(
+          "stripe_identity_unit_fee",
+          Number(idUnitFeeInput).toFixed(2),
+          "Updated Stripe Identity unit fee via Admin Settings"
+        ),
       ]);
-      toast.success("Booking fee & UK VAT settings updated");
+      invalidatePlatformConfigCache();
+      toast.success("Commercial & UK VAT settings updated");
       await loadData();
     } catch (err: unknown) {
       toast.error(extractErrorMessage(err));
     } finally {
       setSavingCommercial(false);
+    }
+  };
+
+  const handleToggleGate = async (
+    key: "require_identity_verification" | "require_sms_verification",
+    nextVal: boolean,
+    label: string
+  ) => {
+    setSavingGateKey(key);
+    try {
+      await updatePlatformSetting(
+        key,
+        nextVal,
+        `${label} switched ${nextVal ? "ON" : "OFF"} via Admin Settings`
+      );
+      invalidatePlatformConfigCache();
+      if (key === "require_identity_verification") setRequireIdGate(nextVal);
+      else setRequireSmsGate(nextVal);
+      toast.success(`${label} switched ${nextVal ? "ON" : "OFF"}`);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setSavingGateKey(null);
     }
   };
 
@@ -177,6 +220,117 @@ export default function AdminSettingsPage() {
             </div>
           )}
 
+          {/* Verification & Launch Gate Controls (1-Click Stripe Identity & SMS Toggles) */}
+          <div className="rounded-3xl bg-white border border-brand-navy/10 p-6 shadow-2xs space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-brand-navy text-brand-ivory flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-brand-coral" />
+              </div>
+              <div>
+                <h3 className="font-heading text-lg font-extrabold text-brand-navy">
+                  Verification &amp; Launch Gates
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Switch member verification gates on or off live without a code deploy. Changes take effect immediately and are recorded in the Audit Log.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Stripe Identity Toggle */}
+              <div className="rounded-2xl border border-brand-navy/10 bg-[#FBF8F3]/60 p-4 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-brand-navy">Stripe Identity Verification</p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        requireIdGate
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-stone-200 text-stone-700"
+                      }`}
+                    >
+                      {requireIdGate ? "ON" : "OFF"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {requireIdGate
+                      ? "Members must complete one-time Stripe ID check before their first checkout."
+                      : "Switched off for launch so members can book immediately. Turn on at any time."}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={savingGateKey === "require_identity_verification"}
+                  onClick={() =>
+                    handleToggleGate(
+                      "require_identity_verification",
+                      !requireIdGate,
+                      "Stripe Identity Verification"
+                    )
+                  }
+                  className={`rounded-xl text-xs font-bold shrink-0 px-4 h-9 ${
+                    requireIdGate
+                      ? "bg-brand-navy hover:bg-brand-navy/90 text-white"
+                      : "bg-brand-coral hover:bg-brand-coral/90 text-white"
+                  }`}
+                >
+                  {savingGateKey === "require_identity_verification"
+                    ? "Saving…"
+                    : requireIdGate
+                    ? "Turn OFF"
+                    : "Turn ON"}
+                </Button>
+              </div>
+
+              {/* SMS Verification Toggle */}
+              <div className="rounded-2xl border border-brand-navy/10 bg-[#FBF8F3]/60 p-4 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-brand-navy">First-Booking SMS OTP</p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        requireSmsGate
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-stone-200 text-stone-700"
+                      }`}
+                    >
+                      {requireSmsGate ? "ON" : "OFF"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {requireSmsGate
+                      ? "Members verify their mobile number once via 6-digit SMS at first checkout."
+                      : "Switched off while Twilio SMS is being configured."}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={savingGateKey === "require_sms_verification"}
+                  onClick={() =>
+                    handleToggleGate(
+                      "require_sms_verification",
+                      !requireSmsGate,
+                      "First-Booking SMS OTP"
+                    )
+                  }
+                  className={`rounded-xl text-xs font-bold shrink-0 px-4 h-9 ${
+                    requireSmsGate
+                      ? "bg-brand-navy hover:bg-brand-navy/90 text-white"
+                      : "bg-brand-coral hover:bg-brand-coral/90 text-white"
+                  }`}
+                >
+                  {savingGateKey === "require_sms_verification"
+                    ? "Saving…"
+                    : requireSmsGate
+                    ? "Turn OFF"
+                    : "Turn ON"}
+                </Button>
+              </div>
+            </div>
+          </div>
+
           {/* Editable Booking Fee & UK VAT Controls */}
           <form
             onSubmit={handleSaveFeeAndVat}
@@ -184,13 +338,13 @@ export default function AdminSettingsPage() {
           >
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-coral">
-                Guest Fee &amp; UK Tax Controls
+                Guest Fee, Stripe Identity Cost &amp; UK Tax Controls
               </p>
               <h3 className="font-heading text-lg font-extrabold text-brand-navy mt-0.5">
                 Booking Fee &amp; UK VAT Settings
               </h3>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <label className="block space-y-1">
                 <span className="text-[11px] font-bold text-brand-navy">
                   Guest Booking Fee (£)
@@ -202,6 +356,21 @@ export default function AdminSettingsPage() {
                   max={25}
                   value={feeInput}
                   onChange={(e) => setFeeInput(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-brand-navy">
+                  Stripe Identity Unit Fee (£)
+                </span>
+                <input
+                  type="number"
+                  step="0.05"
+                  min={0}
+                  max={10}
+                  value={idUnitFeeInput}
+                  onChange={(e) => setIdUnitFeeInput(e.target.value)}
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 />
               </label>
@@ -233,9 +402,9 @@ export default function AdminSettingsPage() {
               <Button
                 type="submit"
                 disabled={savingCommercial}
-                className="rounded-xl bg-brand-navy hover:bg-brand-navy/90 text-brand-ivory text-xs font-bold px-5 h-10"
+                className="rounded-xl bg-brand-coral hover:bg-brand-coral/90 text-white text-xs font-bold px-5 h-10"
               >
-                {savingCommercial ? "Saving…" : "Save Fee & VAT Settings"}
+                {savingCommercial ? "Saving…" : "Save Commercial & VAT Settings"}
               </Button>
             </div>
           </form>

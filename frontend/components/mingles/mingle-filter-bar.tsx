@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, SlidersHorizontal, ChevronDown } from "lucide-react";
+import { PlatformCategoryOption } from "@/lib/api/core";
 
 export interface FilterState {
   search: string;
@@ -13,6 +14,8 @@ export interface FilterState {
 interface MingleFilterBarProps {
   filters: FilterState;
   onChange: (newFilters: FilterState) => void;
+  dynamicCategories?: PlatformCategoryOption[];
+  dynamicAreas?: string[];
 }
 
 const EXPERIENCE_TYPES = [
@@ -28,8 +31,7 @@ const EXPERIENCE_TYPES = [
   { value: "brunch", label: "Brunches" },
 ];
 
-const LONDON_AREAS = [
-  "All London",
+const DEFAULT_LONDON_AREAS = [
   "Shoreditch",
   "Soho",
   "Brixton",
@@ -41,7 +43,31 @@ const LONDON_AREAS = [
   "Marylebone",
 ];
 
-export function MingleFilterBar({ filters, onChange }: MingleFilterBarProps) {
+export function MingleFilterBar({
+  filters,
+  onChange,
+  dynamicCategories,
+  dynamicAreas,
+}: MingleFilterBarProps) {
+  const typeOptions =
+    dynamicCategories && dynamicCategories.length > 0
+      ? [
+          { value: "all", label: "All Types" },
+          ...dynamicCategories
+            .filter((c) => c.slug !== "other")
+            .map((c) => ({ value: c.slug, label: c.label })),
+        ]
+      : EXPERIENCE_TYPES;
+
+  const areaOptions = [
+    "All London",
+    ...Array.from(
+      new Set([
+        ...(dynamicAreas || []).map((a) => a.trim()).filter(Boolean),
+        ...DEFAULT_LONDON_AREAS,
+      ])
+    ).sort((a, b) => a.localeCompare(b)),
+  ];
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onChange({ ...filters, search: e.target.value });
   };
@@ -82,7 +108,7 @@ export function MingleFilterBar({ filters, onChange }: MingleFilterBarProps) {
           <span className="mr-1 flex items-center gap-1.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-muted-foreground shrink-0 py-1">
             <SlidersHorizontal className="h-4 w-4 text-brand-coral" /> Type:
           </span>
-          {EXPERIENCE_TYPES.map((t) => {
+          {typeOptions.map((t) => {
             const isSelected = filters.type === t.value;
             return (
               <button
@@ -143,7 +169,7 @@ export function MingleFilterBar({ filters, onChange }: MingleFilterBarProps) {
               onChange={handleAreaChange}
               className="w-full appearance-none [-webkit-appearance:none] [-moz-appearance:none] bg-none rounded-full border border-border/70 bg-brand-ivory/40 py-2 sm:py-2.5 pl-4 pr-9 text-xs sm:text-sm font-medium text-brand-navy focus:border-brand-coral focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-coral/20 cursor-pointer"
             >
-              {LONDON_AREAS.map((a) => (
+              {areaOptions.map((a) => (
                 <option key={a} value={a === "All London" ? "all" : a}>
                   {a}
                 </option>

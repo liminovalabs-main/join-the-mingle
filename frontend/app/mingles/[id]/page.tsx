@@ -288,13 +288,49 @@ function MingleDetailContent() {
                   " Referral discounts do not apply to this curated Mingle."}
               </p>
             )}
+
+            {/* Primary Above-the-Fold CTA (Reduces Scrolling on Desktop & Tablet) */}
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3">
+              {isSoldOut && !isPast ? (
+                <Button
+                  variant={waitlisted ? "outline" : "coral"}
+                  isLoading={waitlistBusy}
+                  onClick={handleToggleWaitlist}
+                  className="w-full sm:w-auto h-11 rounded-full px-7 text-xs font-bold uppercase tracking-wider"
+                >
+                  {waitlisted ? "Leave Waitlist" : "Join Waitlist"}
+                </Button>
+              ) : (
+                <Button
+                  variant="coral"
+                  disabled={isPast}
+                  onClick={handleJoinClick}
+                  className="w-full sm:w-auto h-11 rounded-full px-7 text-xs font-bold uppercase tracking-wider shadow-md shadow-brand-coral/20"
+                >
+                  {isPast ? (
+                    "Event Ended"
+                  ) : (
+                    <>
+                      Join this mingle <Sparkles className="ml-2 h-3.5 w-3.5" />
+                    </>
+                  )}
+                </Button>
+              )}
+              <span className="text-xs font-semibold text-muted-foreground">
+                {isPast
+                  ? "This event has already taken place"
+                  : isSoldOut
+                  ? "Fully booked"
+                  : `${remaining} of ${mingle.capacity} spots left`}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Defect #3 Fix: Past Event Warning Banner */}
       {isPast && (
-        <div className="mb-8 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 flex items-center gap-3">
+        <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 flex items-center gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
           <div>
             <p className="text-sm font-bold">Registration Closed</p>
@@ -305,19 +341,21 @@ function MingleDetailContent() {
         </div>
       )}
 
-      {/* Fact Grid */}
-      <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+      {/* Compact Single-Row Key Facts Strip (Dec 11 Feedback: One Line, Minimal Scroll) */}
+      <div className="mb-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         {facts.map((fact, index) => (
           <div
             key={index}
-            className="rounded-2xl border border-border/60 bg-white p-4 shadow-xs"
+            className="rounded-2xl border border-border/60 bg-white px-3 py-2.5 shadow-2xs flex items-start gap-2"
           >
-            <fact.icon className="mb-2 h-4 w-4 text-brand-coral" />
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {fact.label}
-            </div>
-            <div className="mt-1 text-xs font-semibold text-brand-navy line-clamp-2">
-              {fact.value}
+            <fact.icon className="mt-0.5 h-3.5 w-3.5 text-brand-coral shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                {fact.label}
+              </div>
+              <div className="mt-0.5 text-[11px] font-semibold text-brand-navy line-clamp-2 leading-snug">
+                {fact.value}
+              </div>
             </div>
           </div>
         ))}

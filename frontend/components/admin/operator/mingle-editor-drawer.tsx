@@ -5,11 +5,16 @@ import { Loader2, Plus, Save, Tag, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { AdminMingleOperatorItem, AdminVenueItem } from "@/types/admin";
 import {
+  createAdminCategory,
   createAdminMingle,
   getCommissionSettings,
   updateAdminMingle,
 } from "@/lib/api/admin";
 import { extractErrorMessage } from "@/lib/api/client";
+import {
+  invalidatePlatformConfigCache,
+  usePlatformConfig,
+} from "@/hooks/use-platform-config";
 import { AdminImageUploadField } from "@/components/admin/operator/admin-image-upload-field";
 import { Button } from "@/components/ui/button";
 
@@ -20,19 +25,6 @@ interface MingleEditorDrawerProps {
   onClose: () => void;
   onSaved: () => void;
 }
-
-const MINGLE_TYPES = [
-  { value: "dinner", label: "Dinner Party" },
-  { value: "cocktails", label: "Cocktail Evening" },
-  { value: "wine_tasting", label: "Wine Tasting" },
-  { value: "cooking", label: "Culinary & Cooking" },
-  { value: "games", label: "Games & Social" },
-  { value: "wellness", label: "Wellness & Coffee" },
-  { value: "physical_activities", label: "Fitness & Outdoors" },
-  { value: "cultural", label: "Cultural & Art" },
-  { value: "brunch", label: "Brunch" },
-  { value: "other", label: "Other" },
-];
 
 const PRESET_INTENT_TAGS = [
   "Social",
@@ -52,6 +44,43 @@ const STATUS_OPTIONS = [
   "cancelled",
 ];
 
+/** Compute YYYY-MM-DDT18:00 two days before `eventDateIso`. */
+export function computeDefaultCommitmentDeadline(eventDateIso: string): string {
+  if (!eventDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(eventDateIso)) return "";
+  const [y, m, d] = eventDateIso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - 2);
+  const iso = dt.toISOString().slice(0, 10);
+  return `${iso}T18:00`;
+}
+
+/** Match a Venue's category label/name to a synced ExperienceCategory slug. */
+function matchVenueCategorySlug(
+  venueCategory: string | undefined,
+  categories: Array<{ slug: string; label: string }>
+): string | null {
+  if (!venueCategory) return null;
+  const cleaned = venueCategory.trim().toLowerCase();
+  if (!cleaned) return null;
+
+  for (const c of categories) {
+    if (c.slug.toLowerCase() === cleaned || c.label.toLowerCase() === cleaned) {
+      return c.slug;
+    }
+  }
+  // Fuzzy keyword match for descriptive venue categories (e.g. "Ceramics & Pottery Studio", "Wine Bar")
+  if (cleaned.includes("wine")) return "wine_tasting";
+  if (cleaned.includes("cocktail") || cleaned.includes("bar")) return "cocktails";
+  if (cleaned.includes("cook") || cleaned.includes("culinary") || cleaned.includes("dining")) return "cooking";
+  if (cleaned.includes("dinner") || cleaned.includes("restaurant") || cleaned.includes("supper")) return "dinner";
+  if (cleaned.includes("brunch") || cleaned.includes("cafe")) return "brunch";
+  if (cleaned.includes("pottery") || cleaned.includes("ceramic") || cleaned.includes("art") || cleaned.includes("gallery") || cleaned.includes("studio")) return "cultural";
+  if (cleaned.includes("game") || cleaned.includes("trivia") || cleaned.includes("dart") || cleaned.includes("bowl")) return "games";
+  if (cleaned.includes("well") || cleaned.includes("yoga") || cleaned.includes("coffee")) return "wellness";
+  if (cleaned.includes("padel") || cleaned.includes("climb") || cleaned.includes("fitness") || cleaned.includes("run")) return "physical_activities";
+  return null;
+}
+
 export function MingleEditorDrawer({
   open,
   mingle,
@@ -60,6 +89,8 @@ export function MingleEditorDrawer({
   onSaved,
 }: MingleEditorDrawerProps) {
   const isEdit = Boolean(mingle);
+  const { config: platformConfig, refresh: refreshPlatformConfig } = usePlatformConfig();
+
   const [saving, setSaving] = React.useState(false);
   const [heroImageFile, setHeroImageFile] = React.useState<File | null>(null);
   const [bookingFee, setBookingFee] = React.useState<string>("2.00");
@@ -68,6 +99,30 @@ export function MingleEditorDrawer({
   const [femaleTarget, setFemaleTarget] = React.useState<string>("");
   const [maleTarget, setMaleTarget] = React.useState<string>("");
   const [genderTolerance, setGenderTolerance] = React.useState<string>("");
+
+  // Synced editable categories state
+  const [addingCategory, setAddingCategory] = React.useState(false);
+  const [newCategoryName, setNewCategoryName] = React.useState("");
+  const [creatingCategory, setCreatingCategory] = React.useState(false);
+
+  // Track whether admin manually edited auto-populated fields
+  const deadlineManuallyEditedRef = React.useRef(false);
+  const lastAutoVenueDescRef = React.useRef<string>("");
+  const [autoFilledVenueName, setAutoFilledVenueName] = React.useState<string | null>(null);
+
+  const categoryOptions = React.useMemo(() => {
+    const list = (platformConfig.categories || []).map((c) => ({
+      value: c.slug,
+      label: c.label,
+    }));
+    if (mingle?.experience_type && !list.some((c) => c.value === mingle.experience_type)) {
+      list.push({
+        value: mingle.experience_type,
+        label: mingle.experience_type.replace(/_/g, " "),
+      });
+    }
+    return list;
+  }, [platformConfig.categories, mingle?.experience_type]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -103,10 +158,12 @@ export function MingleEditorDrawer({
     age_max: 45,
     status: "published",
     is_curated: false,
+    curated_margin_type: "percent" as "percent" | "fixed",
+    curated_margin_value: "20.00",
     booking_fee_enabled: true,
     referral_earn_enabled: true,
     referral_redeem_enabled: true,
-    host_attending: false,
+    host_attending: true,
     contact_name: "",
     contact_email: "",
     contact_phone: "",
@@ -115,11 +172,22 @@ export function MingleEditorDrawer({
     description: "",
   });
 
+  const selectedVenue = React.useMemo(
+    () => venues.find((v) => v.id === form.venue) || null,
+    [venues, form.venue]
+  );
+
   React.useEffect(() => {
     if (!open) return;
     setHeroImageFile(null);
     setCustomTag("");
+    setAddingCategory(false);
+    setNewCategoryName("");
+
     if (mingle) {
+      deadlineManuallyEditedRef.current = Boolean(mingle.decision_deadline);
+      lastAutoVenueDescRef.current = "";
+      setAutoFilledVenueName(null);
       setIntentTags(Array.isArray(mingle.intent_tags) ? mingle.intent_tags : []);
       const gt = mingle.gender_target || {};
       const fVal = gt.Female ?? gt.female;
@@ -140,12 +208,20 @@ export function MingleEditorDrawer({
         ticket_price: String(mingle.ticket_price ?? "35.00"),
         capacity: mingle.capacity ?? 12,
         min_attendance: mingle.min_attendance ?? 6,
-        decision_deadline: mingle.decision_deadline ? mingle.decision_deadline.slice(0, 16) : "",
+        decision_deadline: mingle.decision_deadline
+          ? mingle.decision_deadline.slice(0, 16)
+          : computeDefaultCommitmentDeadline(mingle.event_date || ""),
         cancellation_cutoff_hours: mingle.cancellation_cutoff_hours ?? 48,
         age_min: mingle.age_min ?? 25,
         age_max: mingle.age_max ?? 45,
         status: mingle.status || "published",
         is_curated: Boolean(mingle.is_curated),
+        curated_margin_type:
+          mingle.curated_margin_type === "fixed" ? "fixed" : "percent",
+        curated_margin_value:
+          mingle.curated_margin_value !== null && mingle.curated_margin_value !== undefined
+            ? String(mingle.curated_margin_value)
+            : "20.00",
         booking_fee_enabled: mingle.booking_fee_enabled ?? true,
         referral_earn_enabled: mingle.referral_earn_enabled ?? true,
         referral_redeem_enabled: mingle.referral_redeem_enabled ?? true,
@@ -159,39 +235,52 @@ export function MingleEditorDrawer({
       });
     } else {
       const nextWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+      const initialVenue = venues[0] || null;
+      const matchedCat = matchVenueCategorySlug(
+        initialVenue?.category,
+        platformConfig.categories || []
+      );
+      const initialDesc = initialVenue?.description || "";
+
+      deadlineManuallyEditedRef.current = false;
+      lastAutoVenueDescRef.current = initialDesc;
+      setAutoFilledVenueName(initialVenue ? initialVenue.name : null);
       setIntentTags(["Social"]);
       setFemaleTarget("");
       setMaleTarget("");
       setGenderTolerance("");
+
       setForm({
         title: "",
-        venue: venues[0]?.id || "",
-        experience_type: "dinner",
+        venue: initialVenue?.id || "",
+        experience_type: matchedCat || "dinner",
         event_date: nextWeek,
         start_time: "19:00",
         duration_minutes: 120,
         ticket_price: "35.00",
         capacity: 12,
         min_attendance: 6,
-        decision_deadline: "",
+        decision_deadline: computeDefaultCommitmentDeadline(nextWeek),
         cancellation_cutoff_hours: 48,
         age_min: 25,
         age_max: 45,
         status: "published",
         is_curated: false,
+        curated_margin_type: "percent",
+        curated_margin_value: "20.00",
         booking_fee_enabled: true,
         referral_earn_enabled: true,
         referral_redeem_enabled: true,
-        host_attending: false,
+        host_attending: true,
         contact_name: "",
         contact_email: "",
         contact_phone: "",
         meeting_point: "",
         arrival_instructions: "",
-        description: "",
+        description: initialDesc,
       });
     }
-  }, [open, mingle, venues]);
+  }, [open, mingle, venues, platformConfig.categories]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -203,6 +292,56 @@ export function MingleEditorDrawer({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const handleVenueChange = (nextVenueId: string) => {
+    const v = venues.find((item) => item.id === nextVenueId);
+    if (!v || isEdit) {
+      setForm((prev) => ({ ...prev, venue: nextVenueId }));
+      return;
+    }
+    const matchedCat = matchVenueCategorySlug(v.category, platformConfig.categories || []);
+    const venueDesc = v.description || "";
+    const shouldReplaceDesc =
+      !form.description.trim() || form.description === lastAutoVenueDescRef.current;
+
+    lastAutoVenueDescRef.current = venueDesc;
+    setAutoFilledVenueName(v.name);
+    setForm((prev) => ({
+      ...prev,
+      venue: nextVenueId,
+      experience_type: matchedCat || prev.experience_type,
+      description: shouldReplaceDesc ? venueDesc : prev.description,
+    }));
+  };
+
+  const handleEventDateChange = (nextDate: string) => {
+    setForm((prev) => ({
+      ...prev,
+      event_date: nextDate,
+      decision_deadline: deadlineManuallyEditedRef.current
+        ? prev.decision_deadline
+        : computeDefaultCommitmentDeadline(nextDate),
+    }));
+  };
+
+  const handleAddCategory = async () => {
+    const label = newCategoryName.trim();
+    if (!label) return;
+    setCreatingCategory(true);
+    try {
+      const res = await createAdminCategory(label);
+      invalidatePlatformConfigCache();
+      await refreshPlatformConfig();
+      setForm((prev) => ({ ...prev, experience_type: res.category.slug }));
+      setNewCategoryName("");
+      setAddingCategory(false);
+      toast.success(`Category "${res.category.label}" added and synced across Mingler`);
+    } catch (err: unknown) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
 
   const toggleIntentTag = (tag: string) => {
     setIntentTags((prev) =>
@@ -236,6 +375,7 @@ export function MingleEditorDrawer({
 
     setSaving(true);
     try {
+      const parsedMargin = Number(form.curated_margin_value);
       const normalizedPayload: Record<string, unknown> = {
         ...form,
         start_time: form.start_time.length === 5 ? `${form.start_time}:00` : form.start_time,
@@ -248,10 +388,14 @@ export function MingleEditorDrawer({
         decision_deadline: form.decision_deadline
           ? new Date(form.decision_deadline).toISOString()
           : null,
+        curated_margin_type: form.curated_margin_type,
+        curated_margin_value:
+          form.is_curated && Number.isFinite(parsedMargin) ? parsedMargin.toFixed(2) : null,
         intent_tags: intentTags,
         gender_target: Object.keys(genderTargetObj).length > 0 ? genderTargetObj : null,
         gender_tolerance:
           genderTolerance.trim() !== "" ? Number(genderTolerance) : null,
+        inherit_venue_image: !isEdit && !heroImageFile,
       };
 
       let requestBody: FormData | Record<string, unknown> = normalizedPayload;
@@ -291,6 +435,7 @@ export function MingleEditorDrawer({
   };
 
   const contactRequired = form.status === "published" && !form.host_attending;
+  const effectivePreviewImage = mingle?.hero_image || (!isEdit ? selectedVenue?.hero_image : null);
 
   return (
     <div
@@ -320,26 +465,40 @@ export function MingleEditorDrawer({
           </button>
         </div>
 
-        {/* Scrollable 4-Step Chunked Form (Miller's & Hick's Law) */}
+        {/* Scrollable 4-Step Chunked Form */}
         <form
           id="mingle-editor-form"
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto p-6 space-y-5"
         >
-          {/* 01: Cover Photo */}
-          <AdminImageUploadField
-            label="01 · Mingle Cover Photo"
-            helperText="Shown on Mingle cards, /browse, and the Mingle snapshot hero (JPG, PNG, WebP, max 5 MB)."
-            existingUrl={mingle?.hero_image}
-            file={heroImageFile}
-            onChange={setHeroImageFile}
-          />
+          {/* 01: Cover Photo (Auto-populated from selected Partner Venue on Create) */}
+          <div className="space-y-2">
+            <AdminImageUploadField
+              label="01 · Mingle Cover Photo"
+              helperText={
+                !isEdit && !heroImageFile && selectedVenue?.hero_image
+                  ? `Pre-populated from ${selectedVenue.name}. Upload a new image to override it for this Mingle.`
+                  : "Shown on Mingle cards, /browse, and the Mingle detail page (JPG, PNG, WebP, max 5 MB)."
+              }
+              existingUrl={effectivePreviewImage}
+              file={heroImageFile}
+              onChange={setHeroImageFile}
+            />
+          </div>
 
           {/* 02: Core Identity & Intent Tags */}
           <div className="rounded-2xl bg-white border border-brand-navy/10 p-4 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
-              02 &middot; Mingle Identity, Venue &amp; Intent
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+                02 &middot; Mingle Identity, Venue &amp; Intent
+              </h3>
+              {!isEdit && autoFilledVenueName && (
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                  Pre-filled from {autoFilledVenueName}
+                </span>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <label className="sm:col-span-2 block space-y-1">
                 <span className="text-[11px] font-bold text-brand-navy">Mingle Title *</span>
@@ -357,7 +516,7 @@ export function MingleEditorDrawer({
                 <select
                   required
                   value={form.venue}
-                  onChange={(e) => setForm({ ...form, venue: e.target.value })}
+                  onChange={(e) => handleVenueChange(e.target.value)}
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 >
                   <option value="">Select Partner Venue…</option>
@@ -369,23 +528,59 @@ export function MingleEditorDrawer({
                 </select>
               </label>
 
-              <label className="block space-y-1">
-                <span className="text-[11px] font-bold text-brand-navy">Mingle Type</span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-brand-navy">Mingle Category</span>
+                  <button
+                    type="button"
+                    onClick={() => setAddingCategory((prev) => !prev)}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-bold text-brand-coral hover:underline cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    {addingCategory ? "Close" : "New category"}
+                  </button>
+                </div>
                 <select
+                  aria-label="Mingle category"
                   value={form.experience_type}
                   onChange={(e) => setForm({ ...form, experience_type: e.target.value })}
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 >
-                  {MINGLE_TYPES.map((t) => (
+                  {categoryOptions.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
                   ))}
                 </select>
-              </label>
+                {addingCategory && (
+                  <div className="flex gap-1.5 pt-1">
+                    <input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCategory();
+                        }
+                      }}
+                      placeholder="e.g. Pottery & Ceramics"
+                      className="flex-1 h-8 rounded-lg border border-border px-2.5 text-xs bg-white"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={creatingCategory || !newCategoryName.trim()}
+                      onClick={handleAddCategory}
+                      className="h-8 rounded-lg bg-brand-coral hover:bg-brand-coral/90 text-white text-[11px] font-bold px-2.5 shrink-0"
+                    >
+                      {creatingCategory ? "…" : "Add"}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Multiple Intent / Vibe Tags (Meriam FINAL VERSION #3) */}
+            {/* Multiple Intent / Vibe Tags */}
             <div className="space-y-2 pt-1 border-t border-border/50">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand-navy">
                 <Tag className="w-3.5 h-3.5 text-brand-coral" />
@@ -449,7 +644,7 @@ export function MingleEditorDrawer({
                   type="date"
                   required
                   value={form.event_date}
-                  onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                  onChange={(e) => handleEventDateChange(e.target.value)}
                   className="w-full h-10 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 />
               </label>
@@ -555,7 +750,7 @@ export function MingleEditorDrawer({
               </label>
             </div>
 
-            {/* Optional Gender Balance Controls (Meriam FINAL VERSION #1) */}
+            {/* Optional Gender Balance Controls */}
             <div className="pt-2 border-t border-border/50 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand-navy">
                 <Users className="w-3.5 h-3.5 text-brand-blue" />
@@ -608,7 +803,7 @@ export function MingleEditorDrawer({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-border/50 text-xs">
               {(
                 [
-                  ["is_curated", "mingler Curates (20% Platform Margin)"],
+                  ["is_curated", "mingler Curates (Custom Platform Margin)"],
                   ["booking_fee_enabled", `Charge £${bookingFee} Platform Booking Fee`],
                   ["referral_earn_enabled", "Referral Rewards Earnable"],
                   ["referral_redeem_enabled", "Referral Discounts Redeemable"],
@@ -629,6 +824,60 @@ export function MingleEditorDrawer({
                 </label>
               ))}
             </div>
+
+            {/* Custom mingler Curates Margin Controls (% or £ per ticket) */}
+            {form.is_curated && (
+              <div className="rounded-xl border border-brand-coral/25 bg-brand-coral/5 p-3.5 space-y-2.5">
+                <p className="text-[11px] font-bold text-brand-navy">
+                  mingler Curates Platform Margin
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="inline-flex rounded-xl border border-brand-navy/15 bg-white p-1">
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, curated_margin_type: "percent" })}
+                      className={`flex-1 rounded-lg py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                        form.curated_margin_type === "percent"
+                          ? "bg-brand-navy text-white"
+                          : "text-brand-navy/70 hover:text-brand-navy"
+                      }`}
+                    >
+                      Percentage (%)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, curated_margin_type: "fixed" })}
+                      className={`flex-1 rounded-lg py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                        form.curated_margin_type === "fixed"
+                          ? "bg-brand-navy text-white"
+                          : "text-brand-navy/70 hover:text-brand-navy"
+                      }`}
+                    >
+                      Fixed (£ / ticket)
+                    </button>
+                  </div>
+
+                  <label className="relative block">
+                    <span className="sr-only">Curated margin value</span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={form.curated_margin_type === "percent" ? 100 : 1000}
+                      value={form.curated_margin_value}
+                      onChange={(e) =>
+                        setForm({ ...form, curated_margin_value: e.target.value })
+                      }
+                      placeholder={form.curated_margin_type === "percent" ? "20" : "8.00"}
+                      className="w-full h-9 rounded-xl border border-border px-3 pr-10 text-xs font-bold bg-white"
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                      {form.curated_margin_type === "percent" ? "%" : "£"}
+                    </span>
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 04: Deadlines, Arrival & Description */}
@@ -647,12 +896,15 @@ export function MingleEditorDrawer({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
                 <span className="text-[11px] font-bold text-brand-navy">
-                  Venue Commitment Deadline
+                  Venue Commitment Deadline (defaults to 2 days prior)
                 </span>
                 <input
                   type="datetime-local"
                   value={form.decision_deadline}
-                  onChange={(e) => setForm({ ...form, decision_deadline: e.target.value })}
+                  onChange={(e) => {
+                    deadlineManuallyEditedRef.current = true;
+                    setForm({ ...form, decision_deadline: e.target.value });
+                  }}
                   className="w-full h-9 rounded-xl border border-border px-3 text-xs bg-[#FBF8F3]/40"
                 />
               </label>
@@ -721,7 +973,7 @@ export function MingleEditorDrawer({
           </div>
         </form>
 
-        {/* Sticky Bottom Action Bar (Fitts's Law — always reachable without scrolling) */}
+        {/* Sticky Bottom Action Bar */}
         <div className="bg-white border-t border-brand-navy/10 px-6 py-3.5 flex items-center justify-between gap-3 shrink-0">
           <span className="text-[11px] text-muted-foreground">
             {intentTags.length > 0 ? `Tags: ${intentTags.join(", ")}` : "No intent tags selected"}

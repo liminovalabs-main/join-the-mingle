@@ -196,8 +196,8 @@ export function ReferralRewardsCard() {
         </p>
         {rewards.length === 0 ? (
           <p className="text-xs text-muted-foreground leading-relaxed bg-[#FBF8F3]/70 rounded-xl p-3 border border-border/50">
-            No vouchers unlocked yet. Share your code above (discounts valid for 90 days
-            auto-apply to your personal seat at checkout.
+            No vouchers unlocked yet. Share your code above (discounts are valid for 90 days and
+            auto-apply to your personal seat at checkout).
           </p>
         ) : (
           <ul className="space-y-2">

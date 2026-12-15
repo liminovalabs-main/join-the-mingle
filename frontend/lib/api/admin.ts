@@ -601,3 +601,27 @@ export async function deleteAdminVenue(
   );
   return res.data;
 }
+
+export async function getAdminCategories(): Promise<{
+  success: boolean;
+  results: Array<{ id: string; slug: string; label: string; display_order: number }>;
+}> {
+  const res = await apiClient.get<{
+    success: boolean;
+    results: Array<{ id: string; slug: string; label: string; display_order: number }>;
+  }>("/admin/categories/");
+  return res.data;
+}
+
+export async function createAdminCategory(label: string): Promise<{
+  success: boolean;
+  created: boolean;
+  category: { id: string; slug: string; label: string; display_order: number };
+}> {
+  const res = await apiClient.post<{
+    success: boolean;
+    created: boolean;
+    category: { id: string; slug: string; label: string; display_order: number };
+  }>("/admin/categories/", { label });
+  return res.data;
+}

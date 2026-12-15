@@ -103,7 +103,14 @@ class Booking(BaseModel):
         decimal_places=2,
         null=True,
         blank=True,
-        help_text='Venue commission percentage snapshot at booking/settlement.',
+        help_text='Venue or curated commission percentage snapshot at booking/settlement.',
+    )
+    commission_amount_snapshot = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text='Exact GBP platform commission snapshot (used for fixed £ curated margins).',
     )
     status = models.CharField(
         max_length=32,

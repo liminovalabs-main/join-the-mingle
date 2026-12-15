@@ -38,6 +38,10 @@ export function FinancialPnlTab({ financials }: { financials: AnalyticsFinancial
 
   const n = (v: string) => parseFloat(v || "0");
 
+  const stripeProcessing = n(financials.stripe_processing_fees ?? financials.stripe_fees);
+  const stripeIdentity = n(financials.stripe_identity_fees ?? "0");
+  const idChecksCount = financials.stripe_identity_checks_count ?? 0;
+
   const steps: AnalyticsWaterfallStep[] =
     financials.waterfall_steps && financials.waterfall_steps.length > 0
       ? financials.waterfall_steps
@@ -48,7 +52,8 @@ export function FinancialPnlTab({ financials }: { financials: AnalyticsFinancial
           { step: "Booking Fees", amount: n(financials.fee_revenue), kind: "revenue" },
           { step: "Referral Discounts", amount: -n(financials.referral_discount_cost), kind: "deduction" },
           { step: "Platform Gross", amount: n(financials.platform_gross_revenue), kind: "subtotal" },
-          { step: "Stripe Fees", amount: -n(financials.stripe_fees), kind: "deduction" },
+          { step: "Stripe Checkout Fees", amount: -stripeProcessing, kind: "deduction" },
+          { step: "Stripe Identity Fees", amount: -stripeIdentity, kind: "deduction" },
           { step: "Output VAT", amount: -n(financials.output_vat), kind: "deduction" },
           { step: "Net Contribution", amount: n(financials.net_contribution), kind: "net" },
         ];
@@ -79,7 +84,14 @@ export function FinancialPnlTab({ financials }: { financials: AnalyticsFinancial
     { label: "Booking Fee Revenue", value: gbp(n(financials.fee_revenue)) },
     { label: "Referral Discount Cost (mingler-funded)", value: `-${gbp(n(financials.referral_discount_cost))}` },
     { label: "Platform Gross Revenue", value: gbp(n(financials.platform_gross_revenue)), sub: true },
-    { label: "Stripe Processing Fees", value: `-${gbp(n(financials.stripe_fees))}` },
+    { label: "Stripe Payment Processing Fees", value: `-${gbp(stripeProcessing)}` },
+    {
+      label:
+        idChecksCount > 0
+          ? `Stripe Identity Verification Fees (${idChecksCount} checks)`
+          : "Stripe Identity Verification Fees (one-time KYC)",
+      value: `-${gbp(stripeIdentity)}`,
+    },
     { label: "UK Agent Output VAT", value: `-${gbp(n(financials.output_vat))}` },
     { label: "Net Contribution", value: gbp(n(financials.net_contribution)), highlight: true },
   ];

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
+import { usePlatformConfig } from "@/hooks/use-platform-config";
 import { ProfileEditor } from "@/components/profile/profile-editor";
 import { SettingsPrivacyTab } from "@/components/profile/settings-privacy-tab";
 import { MemberBookingsTab } from "@/components/bookings/member-bookings-tab";
@@ -38,6 +39,7 @@ function normalizeTab(raw: string | null): MyMinglerTab {
 
 function MyMinglerContent() {
   const { user, profile, isAuthenticated, isLoading, isMounted, openModal } = useAuth();
+  const { config: platformConfig } = usePlatformConfig();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = React.useState<MyMinglerTab>(() =>
     normalizeTab(searchParams.get("tab"))
@@ -192,7 +194,7 @@ function MyMinglerContent() {
                   my mingler
                 </p>
                 <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-navy tracking-tight mt-0.5">
-                  Hello, {firstName}! Good things are happening.
+                  Welcome back, {firstName}
                 </h1>
                 {/* At-a-glance status pills */}
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
@@ -248,11 +250,11 @@ function MyMinglerContent() {
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50/80 border border-emerald-200 px-3 py-1 font-semibold text-emerald-800">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Identity verified
                     </span>
-                  ) : (
+                  ) : platformConfig.require_identity_verification ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-brand-ivory px-3 py-1 font-medium text-muted-foreground">
                       <ShieldCheck className="w-3.5 h-3.5 text-brand-navy/60" /> Verify at first booking
                     </span>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </div>

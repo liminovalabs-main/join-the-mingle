@@ -11,13 +11,27 @@ import {
   GlassWater,
   Utensils,
   Coffee,
+  Tag,
 } from "lucide-react";
+import { PlatformCategoryOption } from "@/lib/api/core";
 
 export interface CategoryOption {
   key: string;
   label: string;
   icon?: React.ElementType;
 }
+
+const CATEGORY_ICON_MAP: Record<string, React.ElementType> = {
+  cultural: Sparkles,
+  games: Trophy,
+  cooking: ChefHat,
+  wine_tasting: Wine,
+  wellness: Flower2,
+  physical_activities: Activity,
+  cocktails: GlassWater,
+  dinner: Utensils,
+  brunch: Coffee,
+};
 
 export const CATEGORIES: CategoryOption[] = [
   { key: "all", label: "All Experiences" },
@@ -35,16 +49,34 @@ export const CATEGORIES: CategoryOption[] = [
 interface CategoryPillsProps {
   selectedCategory: string;
   onSelectCategory: (categoryKey: string) => void;
+  dynamicCategories?: PlatformCategoryOption[];
 }
 
 export function CategoryPills({
   selectedCategory,
   onSelectCategory,
+  dynamicCategories,
 }: CategoryPillsProps) {
+  const items = React.useMemo<CategoryOption[]>(() => {
+    if (!dynamicCategories || dynamicCategories.length === 0) {
+      return CATEGORIES;
+    }
+    const mapped: CategoryOption[] = [{ key: "all", label: "All Experiences" }];
+    for (const c of dynamicCategories) {
+      if (c.slug === "other") continue;
+      mapped.push({
+        key: c.slug,
+        label: c.label,
+        icon: CATEGORY_ICON_MAP[c.slug] || Tag,
+      });
+    }
+    return mapped;
+  }, [dynamicCategories]);
+
   return (
     <div className="w-full overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2">
       <div className="flex items-center gap-2.5 min-w-max">
-        {CATEGORIES.map((cat) => {
+        {items.map((cat) => {
           const isSelected = selectedCategory === cat.key;
           const Icon = cat.icon;
           return (

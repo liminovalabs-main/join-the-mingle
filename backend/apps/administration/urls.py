@@ -10,6 +10,7 @@ from apps.administration.operator_views import (
     AdminBookingNoShowView,
     AdminBookingRefundOverrideView,
     AdminCommsLogListView,
+    AdminExperienceCategoryView,
     AdminFeedbackListView,
     AdminMingleDuplicateView,
     AdminMingleRosterView,
@@ -69,6 +70,7 @@ urlpatterns = [
     path('bookings/<uuid:id>/extend-hold/', AdminBookingExtendHoldView.as_view(), name='admin-bookings-extend-hold'),
 
     # Operator Venues & Partnership Enquiries
+    path('categories/', AdminExperienceCategoryView.as_view(), name='admin-categories'),
     path('venues/', AdminVenueListCreateView.as_view(), name='admin-venues-list'),
     path('venues/<uuid:id>/', AdminVenueDetailView.as_view(), name='admin-venues-detail'),
     path('partner-enquiries/', AdminPartnerEnquiryListView.as_view(), name='admin-partner-enquiries'),

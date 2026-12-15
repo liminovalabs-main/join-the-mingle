@@ -28,8 +28,10 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneNumberInput } from "@/components/ui/phone-number-input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/auth-context";
+import { usePlatformConfig } from "@/hooks/use-platform-config";
 import { getMingle } from "@/lib/api/mingles";
 import * as bookingsApi from "@/lib/api/bookings";
 import {
@@ -92,6 +94,7 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, user, profile, openModal, refreshProfile } = useAuth();
+  const { config: platformConfig } = usePlatformConfig();
 
   const mingleId = Array.isArray(params.id) ? params.id[0] : (params.id as string);
 
@@ -404,7 +407,7 @@ function CheckoutContent() {
     } catch (err) {
       toast.error(
         extractErrorMessage(err) ||
-          "Could not send SMS code. Please enter a valid UK mobile number (+44...)."
+          "Could not send SMS code. Please check your country code and mobile number."
       );
     } finally {
       setSendingOtp(false);
@@ -491,11 +494,18 @@ function CheckoutContent() {
       : 0;
   const totalPrice = Math.max(0, payableTicketSubtotal - referralDiscount + BOOKING_FEE_GBP);
 
+  const requireIdentityGate = platformConfig.require_identity_verification;
+  const requireSmsGate = platformConfig.require_sms_verification;
+
   const isIdentityVerified =
+    !requireIdentityGate ||
     profile === undefined ||
     (profile?.identity_status === "verified" && Boolean(profile?.is_age_verified));
   const isMobileVerified =
-    profile === undefined || Boolean(profile?.mobile_verified_at) || Boolean(smsToken);
+    !requireSmsGate ||
+    profile === undefined ||
+    Boolean(profile?.mobile_verified_at) ||
+    Boolean(smsToken);
 
   const handlePlacesChange = (newVal: number) => {
     if (newVal >= 1 && newVal <= maxPlaces) {
@@ -1113,8 +1123,8 @@ function CheckoutContent() {
                 </section>
               )}
 
-              {/* STEP 3: One-Time Identity & Mobile Reachability Check (Real Authenticated Sessions) */}
-              {isAuthenticated && profile !== undefined && (
+              {/* STEP 3: One-Time Identity & Mobile Reachability Check (Respects Admin Settings Toggles) */}
+              {isAuthenticated && profile !== undefined && (requireIdentityGate || requireSmsGate) && (
                 <section className="rounded-3xl border border-border/70 bg-white p-6 sm:p-7 shadow-xs space-y-5">
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-coral">
@@ -1124,49 +1134,55 @@ function CheckoutContent() {
                       Let&rsquo;s make sure we can reach you
                     </h2>
                     <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                      Please confirm your one-time Stripe identity check and mobile number so we can keep
-                      you updated about your mingle.
+                      {requireIdentityGate && requireSmsGate
+                        ? "Please confirm your one-time Stripe identity check and mobile number so we can keep you updated about your mingle."
+                        : requireIdentityGate
+                        ? "Please confirm your one-time Stripe identity check before completing your first mingle booking."
+                        : "Please confirm your mobile number once so we can send day-of arrival updates and 3-hour reminders."}
                     </p>
                   </div>
 
-                  {/* 3A: One-Time Stripe Identity */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-border/60 bg-[#FBF8F3]/60 p-4">
-                    <div className="flex items-start gap-3">
-                      <ShieldCheck
-                        className={`w-5 h-5 shrink-0 mt-0.5 ${
-                          isIdentityVerified ? "text-emerald-600" : "text-brand-coral"
-                        }`}
-                      />
-                      <div>
-                        <p className="text-sm font-bold text-brand-navy">
-                          One-time Identity &amp; 18+ Verification
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {isIdentityVerified
-                            ? "Verified via Stripe Identity (never repeated on future bookings)."
-                            : "Completed once before your first mingle. Powered by Stripe; no ID images stored by mingler."}
-                        </p>
+                  {/* 3A: One-Time Stripe Identity (shown only when require_identity_verification is ON) */}
+                  {requireIdentityGate && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-border/60 bg-[#FBF8F3]/60 p-4">
+                      <div className="flex items-start gap-3">
+                        <ShieldCheck
+                          className={`w-5 h-5 shrink-0 mt-0.5 ${
+                            isIdentityVerified ? "text-emerald-600" : "text-brand-coral"
+                          }`}
+                        />
+                        <div>
+                          <p className="text-sm font-bold text-brand-navy">
+                            One-time Identity &amp; 18+ Verification
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {isIdentityVerified
+                              ? "Verified via Stripe Identity (never repeated on future bookings)."
+                              : "Completed once before your first mingle. Powered by Stripe; no ID images stored by mingler."}
+                          </p>
+                        </div>
                       </div>
+                      {isIdentityVerified ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="coral"
+                          size="sm"
+                          isLoading={startingIdentity}
+                          onClick={handleStartStripeIdentity}
+                          className="rounded-full shrink-0"
+                        >
+                          Verify with Stripe
+                        </Button>
+                      )}
                     </div>
-                    {isIdentityVerified ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="coral"
-                        size="sm"
-                        isLoading={startingIdentity}
-                        onClick={handleStartStripeIdentity}
-                        className="rounded-full shrink-0"
-                      >
-                        Verify with Stripe
-                      </Button>
-                    )}
-                  </div>
+                  )}
 
-                  {/* 3B: UK Mobile Reachability / Single-Input SMS OTP */}
+                  {/* 3B: International Mobile Reachability / Single-Input SMS OTP */}
+                  {requireSmsGate && (
                   <div className="rounded-2xl border border-border/60 bg-[#FBF8F3]/60 p-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-start gap-3">
@@ -1207,20 +1223,18 @@ function CheckoutContent() {
                     {(!isMobileVerified || editingMobile) && (
                       <div className="space-y-3 pt-1">
                         <div className="flex flex-col sm:flex-row gap-2">
-                          <Input
-                            type="tel"
-                            autoComplete="tel"
+                          <PhoneNumberInput
                             value={mobileInput}
-                            onChange={(e) => setMobileInput(e.target.value)}
-                            placeholder="+447700900123"
-                            className="bg-white"
+                            onChange={setMobileInput}
+                            placeholder="7700 900123"
+                            className="flex-1"
                           />
                           <Button
                             type="button"
                             variant="outline"
                             isLoading={sendingOtp}
                             onClick={handleSendCheckoutOtp}
-                            className="rounded-xl shrink-0 text-xs font-bold"
+                            className="rounded-xl shrink-0 text-xs font-bold h-10"
                           >
                             {otpSent ? "Resend 6-digit code" : "Send 6-digit SMS"}
                           </Button>
@@ -1266,6 +1280,7 @@ function CheckoutContent() {
                       </div>
                     )}
                   </div>
+                  )}
                 </section>
               )}
             </>

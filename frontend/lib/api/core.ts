@@ -29,6 +29,25 @@ export async function submitPartnerEnquiry(
   return res.data;
 }
 
+export interface PlatformCategoryOption {
+  slug: string;
+  label: string;
+}
+
+export interface PlatformConfigResponse {
+  success: boolean;
+  require_identity_verification: boolean;
+  require_sms_verification: boolean;
+  booking_fee: string;
+  categories: PlatformCategoryOption[];
+  areas: string[];
+}
+
+export async function getPlatformConfig(): Promise<PlatformConfigResponse> {
+  const res = await apiClient.get<PlatformConfigResponse>("/core/platform-config/");
+  return res.data;
+}
+
 export async function submitFeedbackSupport(
   payload: FeedbackSupportPayload
 ): Promise<{ success: boolean; status: string }> {

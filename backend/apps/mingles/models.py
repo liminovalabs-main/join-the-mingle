@@ -16,6 +16,24 @@ from apps.core.models import BaseModel
 LONDON_TZ = ZoneInfo('Europe/London')
 
 
+class ExperienceCategory(BaseModel):
+    """Admin-managed experience category synced across Venues, Mingles, Homepage, and Browse."""
+
+    slug = models.SlugField(max_length=60, unique=True, db_index=True)
+    label = models.CharField(max_length=80)
+    display_order = models.PositiveIntegerField(default=100)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = 'experience_categories'
+        verbose_name = 'Experience Category'
+        verbose_name_plural = 'Experience Categories'
+        ordering = ['display_order', 'label']
+
+    def __str__(self) -> str:
+        return self.label
+
+
 class Mingle(BaseModel):
     """A curated social experience event.
 
@@ -44,6 +62,10 @@ class Mingle(BaseModel):
         ('brunch', 'Brunches'),
         ('other', 'Other'),
     )
+    CURATED_MARGIN_TYPE_CHOICES = (
+        ('percent', 'Percentage (%)'),
+        ('fixed', 'Fixed GBP (£)'),
+    )
 
     venue = models.ForeignKey(
         'venues.Venue',
@@ -53,8 +75,9 @@ class Mingle(BaseModel):
     title = models.CharField(max_length=150)
     description = models.TextField(blank=True)
     experience_type = models.CharField(
-        max_length=50,
-        choices=EXPERIENCE_TYPE_CHOICES,
+        max_length=60,
+        db_index=True,
+        help_text='Category slug (synced with ExperienceCategory).',
     )
     event_date = models.DateField(db_index=True)
     start_time = models.TimeField()
@@ -104,6 +127,19 @@ class Mingle(BaseModel):
         default=False,
         db_index=True,
         help_text='Admin-only flag marking a mingler Curates exclusive experience.',
+    )
+    curated_margin_type = models.CharField(
+        max_length=12,
+        choices=CURATED_MARGIN_TYPE_CHOICES,
+        default='percent',
+        help_text='Whether mingler Curates platform margin is a percentage or fixed GBP per ticket.',
+    )
+    curated_margin_value = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text='Custom platform margin (% or £ per ticket) for mingler Curates events.',
     )
     booking_fee_enabled = models.BooleanField(
         default=True,
@@ -166,6 +202,16 @@ class Mingle(BaseModel):
     def event_start_dt(self) -> datetime:
         """Timezone-aware start datetime in Europe/London."""
         return datetime.combine(self.event_date, self.start_time, tzinfo=LONDON_TZ)
+
+    def get_experience_type_display(self) -> str:
+        """Return human-readable category label from ExperienceCategory or built-in defaults."""
+        built_in = dict(self.EXPERIENCE_TYPE_CHOICES)
+        if self.experience_type in built_in:
+            return built_in[self.experience_type]
+        cat = ExperienceCategory.objects.filter(slug=self.experience_type).first()
+        if cat:
+            return cat.label
+        return (self.experience_type or '').replace('_', ' ').replace('-', ' ').title()
 
     def clean(self) -> None:
         super().clean()

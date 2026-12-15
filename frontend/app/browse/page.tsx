@@ -1,17 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Compass } from "lucide-react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Calendar, Compass, LayoutGrid } from "lucide-react";
 import { MingleCard } from "@/components/mingles/mingle-card";
+import { MingleCalendarView } from "@/components/mingles/mingle-calendar-view";
 import { FilterState, MingleFilterBar } from "@/components/mingles/mingle-filter-bar";
 import { useAuth } from "@/hooks/use-auth";
+import { usePlatformConfig } from "@/hooks/use-platform-config";
 import { getMingles } from "@/lib/api/mingles";
 import { Mingle } from "@/types/mingle";
 
-export default function BrowsePage() {
+function BrowseContent() {
   const { user, openModal } = useAuth();
+  const { config: platformConfig } = usePlatformConfig();
+  const searchParams = useSearchParams();
   const isVisitor = !user;
 
+  const [viewMode, setViewMode] = useState<"grid" | "calendar">(() =>
+    searchParams?.get("view") === "calendar" ? "calendar" : "grid"
+  );
   const [mingles, setMingles] = useState<Mingle[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,6 +30,12 @@ export default function BrowsePage() {
     area: "all",
     age: "all",
   });
+
+  useEffect(() => {
+    if (searchParams?.get("view") === "calendar") {
+      setViewMode("calendar");
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     let isMounted = true;
@@ -51,7 +65,17 @@ export default function BrowsePage() {
     };
   }, [filters.date]);
 
-  // Client-side multi-parameter filter matching Base44 algorithms
+  const dynamicAreas = useMemo(() => {
+    const set = new Set<string>(platformConfig.areas || []);
+    for (const m of mingles) {
+      const area = m.venue?.area || m.approximate_area;
+      if (area && area.trim() && area.trim().toLowerCase() !== "london") {
+        set.add(area.trim());
+      }
+    }
+    return Array.from(set);
+  }, [platformConfig.areas, mingles]);
+
   const filteredMingles = useMemo(() => {
     return mingles.filter((m) => {
       // 1. Experience Type
@@ -62,13 +86,14 @@ export default function BrowsePage() {
       // 2. Search
       if (filters.search) {
         const query = filters.search.toLowerCase();
-        const haystack = `${m.title} ${m.venue?.name || ""} ${m.venue?.area || ""}`.toLowerCase();
+        const haystack = `${m.title} ${m.venue?.name || ""} ${m.venue?.area || ""} ${m.approximate_area || ""}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
 
-      // 3. Area / Borough
-      if (filters.area !== "all" && m.venue?.area) {
-        if (m.venue.area.toLowerCase() !== filters.area.toLowerCase()) {
+      // 3. Area
+      if (filters.area !== "all") {
+        const area = (m.venue?.area || m.approximate_area || "").toLowerCase();
+        if (area !== filters.area.toLowerCase()) {
           return false;
         }
       }
@@ -112,7 +137,7 @@ export default function BrowsePage() {
           browse mingles<span className="text-brand-coral">.</span>
         </h1>
         <p className="mt-2 text-sm sm:text-base text-muted-foreground">
-          Real experiences, real people, right now across London boroughs.
+          Real experiences, real people, right now across London.
         </p>
       </div>
 
@@ -124,7 +149,7 @@ export default function BrowsePage() {
               new to mingler?
             </h3>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Sign up to see attendee rosters, save your spot at dinners and cocktail tastings, and connect afterwards.
+              Sign up to see who&apos;s going, save your spot at dinners and cocktail tastings, and connect afterwards.
             </p>
           </div>
           <button
@@ -138,16 +163,54 @@ export default function BrowsePage() {
       )}
 
       {/* Multi-Facet Filter Bar */}
-      <MingleFilterBar filters={filters} onChange={setFilters} />
+      <MingleFilterBar
+        filters={filters}
+        onChange={setFilters}
+        dynamicCategories={platformConfig.categories}
+        dynamicAreas={dynamicAreas}
+      />
 
-      {/* Results Header */}
-      <div className="mb-6 flex items-center justify-between">
+      {/* Results Header + Grid / Calendar Segmented Toggle */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
           {filteredMingles.length} {filteredMingles.length === 1 ? "experience" : "experiences"} found
         </p>
+
+        <div
+          role="group"
+          aria-label="Choose display view"
+          className="inline-flex items-center rounded-full border border-brand-navy/15 bg-white p-1 shadow-2xs"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            aria-pressed={viewMode === "grid"}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+              viewMode === "grid"
+                ? "bg-brand-navy text-white shadow-xs"
+                : "text-brand-navy/70 hover:text-brand-navy"
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Grid</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("calendar")}
+            aria-pressed={viewMode === "calendar"}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+              viewMode === "calendar"
+                ? "bg-brand-coral text-white shadow-xs"
+                : "text-brand-navy/70 hover:text-brand-navy"
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Calendar</span>
+          </button>
+        </div>
       </div>
 
-      {/* Content Grid */}
+      {/* Content */}
       {loading ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -158,6 +221,8 @@ export default function BrowsePage() {
             </div>
           ))}
         </div>
+      ) : viewMode === "calendar" ? (
+        <MingleCalendarView mingles={filteredMingles} isVisitor={isVisitor} />
       ) : filteredMingles.length === 0 ? (
         <div className="rounded-2xl sm:rounded-3xl border border-dashed border-border bg-brand-ivory/30 p-10 sm:p-16 text-center">
           <p className="text-base sm:text-lg font-bold text-brand-navy">No mingles match your filters</p>
@@ -188,5 +253,19 @@ export default function BrowsePage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function BrowsePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-5 py-16 text-center text-sm text-muted-foreground">
+          Loading mingles…
+        </div>
+      }
+    >
+      <BrowseContent />
+    </Suspense>
   );
 }

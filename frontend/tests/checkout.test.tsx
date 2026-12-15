@@ -41,7 +41,7 @@ const mockUpcomingMingle: Mingle = {
   description: "An exclusive cellar wine tasting experience.",
   experience_type: "wine_tasting",
   experience_type_display: "Wine Tasting",
-  event_date: "2026-12-15",
+  event_date: "2027-12-15",
   start_time: "19:00:00",
   duration_minutes: 120,
   ticket_price: "45.00",

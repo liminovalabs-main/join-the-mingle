@@ -52,11 +52,11 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
       ).toBeInTheDocument();
     });
 
-    it("renders Who We Are with the founders' story and signatures for Meriam and KJ", () => {
+    it("renders Who We Are with the founders' story and signatures for Meriam and Karim", () => {
       render(<AboutPage />);
       expect(screen.getByText(/Built by people who like people/i)).toBeInTheDocument();
       expect(screen.getByText(/We’ve been good friends since we were 15/i)).toBeInTheDocument();
-      expect(screen.getByText(/Meriam & KJ/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Meriam & Karim/i).length).toBeGreaterThanOrEqual(1);
     });
 
     it("renders the founder editorial card", () => {
@@ -75,8 +75,11 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
   describe("How It Works Page (/how-it-works)", () => {
     it("renders the hero headline and four-step visual preview banner", () => {
       render(<HowItWorksPage />);
-      expect(screen.getByText(/Real people\. Great rooms\./i)).toBeInTheDocument();
-      expect(screen.getByText(/Zero awkwardness\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Real people\. Great rooms/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Zero awkwardness\./i)).not.toBeInTheDocument();
+      expect(
+        screen.getAllByText(/Most of our mingles are hosted by a member of the mingler team/i).length
+      ).toBeGreaterThanOrEqual(1);
       const step1Img = screen.getAllByAltText(/Step 1: Join in seconds/i)[0];
       expect(step1Img).toBeInTheDocument();
     });
@@ -127,7 +130,7 @@ describe("Public Pages & Brand Surfaces (Base44 Fidelity)", () => {
       fireEvent.click(matchingBtn);
 
       expect(
-        screen.getByText(/Only when two attendees mutually select each other/i)
+        screen.getByText(/Once it's mutual, you're connected so you can mingle again/i)
       ).toBeInTheDocument();
     });
   });

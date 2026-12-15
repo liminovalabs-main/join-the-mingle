@@ -159,6 +159,15 @@ class PlatformCommissionSettingView(APIView):
             'vat_registered': PlatformSettingService.get_setting('vat_registered', False),
             'vat_rate': PlatformSettingService.get_setting('vat_rate', '20.00'),
             'vat_model': PlatformSettingService.get_setting('vat_model', 'agent'),
+            'require_identity_verification': bool(
+                PlatformSettingService.get_setting('require_identity_verification', False)
+            ),
+            'require_sms_verification': bool(
+                PlatformSettingService.get_setting('require_sms_verification', True)
+            ),
+            'stripe_identity_unit_fee': str(
+                PlatformSettingService.get_setting('stripe_identity_unit_fee', '1.50')
+            ),
         }
 
         return Response(
@@ -180,6 +189,8 @@ class PlatformCommissionSettingView(APIView):
     )
     def patch(self, request):
         if 'key' in request.data and 'value' in request.data:
+            from apps.administration.services import AdminAuditService
+
             key = str(request.data['key'])
             value = request.data['value']
             notes = request.data.get('notes', '')
@@ -188,6 +199,14 @@ class PlatformCommissionSettingView(APIView):
                 value=value,
                 user=request.user,
                 notes=notes,
+            )
+            AdminAuditService.log(
+                actor=request.user,
+                action_type='platform_setting.update',
+                target_type='PlatformSetting',
+                target_id=key,
+                target_label=f'{key} = {value}',
+                reason=notes or f'Updated {key} via Admin Settings',
             )
             return Response(
                 {
@@ -241,6 +260,14 @@ class AdminMingleListCreateView(APIView):
         serializer = AdminMingleOperatorSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         mingle = serializer.save()
+
+        # Auto-inherit Partner Venue cover photo if no custom Mingle photo was uploaded
+        inherit_raw = str(request.data.get('inherit_venue_image', 'true')).lower()
+        should_inherit = inherit_raw not in ('false', '0', 'no')
+        if should_inherit and not mingle.hero_image and mingle.venue and mingle.venue.hero_image:
+            mingle.hero_image = mingle.venue.hero_image
+            mingle.save(update_fields=['hero_image', 'updated_at'])
+
         try:
             mingle.clean()
         except Exception as exc:

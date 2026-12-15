@@ -10,7 +10,8 @@ export type ExperienceType =
   | "cocktails"
   | "dinner"
   | "brunch"
-  | "other";
+  | "other"
+  | (string & {});
 
 export interface MingleVenueSummary {
   id: string;

@@ -60,6 +60,9 @@ export interface PlatformSettingsMap {
   vat_registered: boolean;
   vat_rate: string;
   vat_model: string;
+  require_identity_verification?: boolean;
+  require_sms_verification?: boolean;
+  stripe_identity_unit_fee?: string;
 }
 
 export interface CommissionSettingsResponse {
@@ -128,6 +131,8 @@ export interface AdminMingleOperatorItem {
   hero_image?: string | null;
   status: string;
   is_curated: boolean;
+  curated_margin_type?: "percent" | "fixed";
+  curated_margin_value?: string | number | null;
   booking_fee_enabled: boolean;
   referral_earn_enabled: boolean;
   referral_redeem_enabled: boolean;
@@ -214,6 +219,10 @@ export interface AnalyticsFinancials {
   venue_commission: string;
   venue_payout_owed: string;
   platform_gross_revenue: string;
+  stripe_processing_fees?: string;
+  stripe_identity_fees?: string;
+  stripe_identity_checks_count?: number;
+  stripe_identity_unit_fee?: string;
   stripe_fees: string;
   output_vat: string;
   net_contribution: string;

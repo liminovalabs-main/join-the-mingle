@@ -112,7 +112,9 @@ class BookingService:
             fee_per_place = Decimal('2.00') if getattr(mingle, 'booking_fee_enabled', True) else Decimal('0.00')
             booking_fee = fee_per_place * places_booked
             total_amount = (unit_price * places_booked) + booking_fee
-            commission_rate = mingle.venue.commission_rate if mingle.venue else Decimal('0.00')
+            commission_rate, commission_amount = cls._resolve_commission_snapshot(
+                mingle, unit_price, places_booked
+            )
 
             booking = Booking.objects.create(
                 mingle=mingle,
@@ -122,9 +124,38 @@ class BookingService:
                 booking_fee=booking_fee,
                 total_amount=total_amount,
                 commission_rate_snapshot=commission_rate,
+                commission_amount_snapshot=commission_amount,
                 status='pending',
             )
             return booking
+
+    @classmethod
+    def _resolve_commission_snapshot(
+        cls,
+        mingle: Mingle,
+        unit_price: Decimal,
+        places: int,
+    ) -> tuple[Decimal, Decimal]:
+        """Resolve (commission_rate_pct, exact_commission_gbp) honoring custom mingler Curates margins."""
+        ticket_total = (unit_price or Decimal('0.00')) * max(1, places)
+        if getattr(mingle, 'is_curated', False):
+            margin_type = getattr(mingle, 'curated_margin_type', 'percent') or 'percent'
+            raw_val = getattr(mingle, 'curated_margin_value', None)
+            if margin_type == 'fixed' and raw_val is not None:
+                comm_amt = (Decimal(str(raw_val)) * max(1, places)).quantize(Decimal('0.01'))
+                eff_rate = (
+                    ((comm_amt / ticket_total) * Decimal('100')).quantize(Decimal('0.01'))
+                    if ticket_total > Decimal('0.00')
+                    else Decimal('0.00')
+                )
+                return min(eff_rate, Decimal('999.99')), comm_amt
+            rate = Decimal(str(raw_val)) if raw_val is not None else Decimal('20.00')
+            comm_amt = (ticket_total * (rate / Decimal('100'))).quantize(Decimal('0.01'))
+            return rate, comm_amt
+
+        venue_rate = mingle.venue.commission_rate if mingle.venue else Decimal('0.00')
+        comm_amt = (ticket_total * (venue_rate / Decimal('100'))).quantize(Decimal('0.01'))
+        return venue_rate, comm_amt
 
     @classmethod
     def _enforce_gender_balance(cls, mingle: Mingle, profile: Profile, places_to_add: int = 1) -> None:
@@ -212,16 +243,26 @@ class GroupBookingService:
         profile: Profile,
         sms_verification_token: Optional[str] = None,
     ) -> None:
-        """Ensure member has passed Stripe Identity and first-booking mobile SMS."""
+        """Ensure member satisfies active platform verification gates (Stripe Identity & SMS)."""
+        from apps.administration.services import PlatformSettingService
+
         if getattr(profile.user, 'account_status', 'active') != 'active':
             raise exceptions.PermissionDenied('Your account is not active.')
 
-        if profile.identity_status != 'verified' or not profile.is_age_verified:
-            raise exceptions.ValidationError({
-                'identity_status': 'Identity and 18+ age verification are required before booking.'
-            })
+        require_id = bool(PlatformSettingService.get_setting('require_identity_verification', False))
+        if require_id:
+            if profile.identity_status != 'verified' or not profile.is_age_verified:
+                raise exceptions.ValidationError({
+                    'identity_status': 'Identity and 18+ age verification are required before booking.'
+                })
+        elif profile.date_of_birth:
+            if _calculate_age_years(profile.date_of_birth) < 18:
+                raise exceptions.ValidationError({
+                    'date_of_birth': 'You must be 18 or older to book a mingle.'
+                })
 
-        if profile.mobile_verified_at is None:
+        require_sms = bool(PlatformSettingService.get_setting('require_sms_verification', True))
+        if require_sms and profile.mobile_verified_at is None:
             if not TwilioSMSService.consume_verification_token(profile.user, sms_verification_token):
                 raise exceptions.ValidationError({
                     'mobile_number': 'Mobile number SMS verification is required for your first booking.'
@@ -267,8 +308,10 @@ class GroupBookingService:
             raise generic_err
         if getattr(friend.user, 'account_status', 'active') != 'active':
             raise generic_err
-        if friend.identity_status != 'verified' or not friend.is_age_verified:
-            raise generic_err
+        from apps.administration.services import PlatformSettingService
+        if bool(PlatformSettingService.get_setting('require_identity_verification', False)):
+            if friend.identity_status != 'verified' or not friend.is_age_verified:
+                raise generic_err
         if not SocialSafetyPolicy.are_connected_friends(host_profile, friend):
             raise generic_err
 
@@ -398,21 +441,25 @@ class GroupBookingService:
 
             unit_price = mingle.ticket_price
             fee_per_place = Decimal('2.00') if mingle.booking_fee_enabled else Decimal('0.00')
-            commission_rate = mingle.venue.commission_rate if mingle.venue else Decimal('0.00')
+            primary_billable_places = places if settlement_mode == 'unified_primary' else 1
+            commission_rate, primary_commission_amt = BookingService._resolve_commission_snapshot(
+                mingle, unit_price, primary_billable_places
+            )
 
             primary_places = 1 if settlement_mode in ('unified_primary', 'split_host') else places
-            primary_fee = fee_per_place * (places if settlement_mode == 'unified_primary' else 1)
+            primary_fee = fee_per_place * primary_billable_places
 
             primary_booking = Booking.objects.create(
                 mingle=mingle,
                 profile=profile,
                 settlement_mode=settlement_mode,
-                places_booked=places if settlement_mode == 'unified_primary' else 1,
+                places_booked=primary_billable_places,
                 unit_price=unit_price,
                 booking_fee=primary_fee,
                 discount_amount=Decimal('0.00'),
-                total_amount=(unit_price * (places if settlement_mode == 'unified_primary' else 1)) + primary_fee,
+                total_amount=(unit_price * primary_billable_places) + primary_fee,
                 commission_rate_snapshot=commission_rate,
+                commission_amount_snapshot=primary_commission_amt,
                 status='checkout_pending',
                 hold_expires_at=now + timedelta(minutes=cls.CHECKOUT_HOLD_MINUTES),
                 terms_accepted_at=terms_accepted_at or now,
@@ -469,6 +516,11 @@ class GroupBookingService:
 
                     child_fee = fee_per_place if child_mode == 'split_invitee' else Decimal('0.00')
                     child_unit = unit_price if child_mode == 'split_invitee' else Decimal('0.00')
+                    child_comm_rate, child_comm_amt = (
+                        BookingService._resolve_commission_snapshot(mingle, child_unit, 1)
+                        if child_mode == 'split_invitee'
+                        else (commission_rate, Decimal('0.00'))
+                    )
 
                     needs_invite_link = (friend_profile is None) or (child_mode == 'split_invitee')
 
@@ -482,7 +534,8 @@ class GroupBookingService:
                         booking_fee=child_fee,
                         discount_amount=Decimal('0.00'),
                         total_amount=child_unit + child_fee,
-                        commission_rate_snapshot=commission_rate,
+                        commission_rate_snapshot=child_comm_rate,
+                        commission_amount_snapshot=child_comm_amt,
                         status=child_status,
                         invited_email=invited_email,
                         hold_expires_at=invite_deadline if needs_invite_link else None,

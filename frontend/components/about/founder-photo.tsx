@@ -10,7 +10,7 @@ export function FounderPhoto() {
       <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[1.5rem] bg-brand-navy/5">
         <Image
           src="/images/founders/meriam-kj.jpg"
-          alt="Meriam and KJ, founders of mingler"
+          alt="Meriam and Karim, founders of mingler"
           fill
           className="object-cover object-top"
           sizes="(max-width: 768px) 100vw, 380px"
@@ -19,7 +19,7 @@ export function FounderPhoto() {
       <div className="px-3 pt-4 pb-2 flex items-center justify-between gap-3">
         <div>
           <p className="font-heading text-xl font-black tracking-tight text-brand-navy leading-tight">
-            M &amp; KJ
+            Meriam &amp; Karim
           </p>
           <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-navy/60">
             Founders of mingler, London

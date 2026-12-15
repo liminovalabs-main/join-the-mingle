@@ -119,11 +119,14 @@ class MingleOperatorService:
 
     OPERATOR_FIELDS = (
         'is_curated',
+        'curated_margin_type',
+        'curated_margin_value',
         'booking_fee_enabled',
         'referral_earn_enabled',
         'referral_redeem_enabled',
         'gender_target',
         'gender_tolerance',
+        'intent_tags',
         'min_attendance',
         'decision_deadline',
         'host_attending',

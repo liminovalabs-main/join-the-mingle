@@ -112,3 +112,50 @@ class FeedbackSupportView(APIView):
         serializer.is_valid(raise_exception=True)
         result = CoreEnquiryService.submit_feedback_support(serializer.validated_data)
         return Response({'success': True, **result}, status=status.HTTP_201_CREATED)
+
+
+class PlatformConfigView(APIView):
+    """Public platform configuration: verification gates, booking fee, synced categories & areas."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from apps.administration.services import PlatformSettingService
+        from apps.mingles.models import ExperienceCategory, Mingle
+        from apps.venues.models import Venue
+
+        require_id = bool(PlatformSettingService.get_setting('require_identity_verification', False))
+        require_sms = bool(PlatformSettingService.get_setting('require_sms_verification', True))
+        booking_fee = str(PlatformSettingService.get_setting('booking_fee', '2.00'))
+
+        categories_qs = list(
+            ExperienceCategory.objects.filter(is_active=True)
+            .order_by('display_order', 'label')
+            .values('slug', 'label')
+        )
+        if not categories_qs:
+            categories_qs = [
+                {'slug': slug, 'label': label}
+                for slug, label in Mingle.EXPERIENCE_TYPE_CHOICES
+            ]
+
+        raw_areas = (
+            Venue.objects.filter(status='approved')
+            .exclude(area='')
+            .values_list('area', flat=True)
+            .distinct()
+        )
+        areas = sorted({a.strip() for a in raw_areas if a and a.strip()})
+
+        return Response(
+            {
+                'success': True,
+                'require_identity_verification': require_id,
+                'require_sms_verification': require_sms,
+                'booking_fee': booking_fee,
+                'categories': categories_qs,
+                'areas': areas,
+            },
+            status=status.HTTP_200_OK,
+        )

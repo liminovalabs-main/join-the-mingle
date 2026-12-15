@@ -59,9 +59,7 @@ export default function HowItWorksPage() {
             How mingler Works
           </p>
           <h1 className="mt-4 font-heading text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-[#1A2624] leading-[1.05]">
-            Real people. Great rooms.
-            <br />
-            <span className="text-brand-coral">Zero awkwardness.</span>
+            Real people. Great rooms<span className="text-brand-coral">.</span>
           </h1>
           <p className="mt-6 text-base sm:text-lg leading-relaxed text-[#1A2624]/75 max-w-2xl">
             mingler replaces endless texting and swipe-fatigue with real conversations over great food, drinks, and activities across London. Here is how it happens in 4 simple steps.
@@ -184,16 +182,16 @@ export default function HowItWorksPage() {
                 <span className="text-brand-coral">.</span>
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#1A2624]/70">
-                No awkward mingling in massive hotel ballrooms. Each table is curated for 6 to 10 people at London&apos;s most welcoming spots, hosted with great hospitality.
+                Each table is curated for 6 to 10 people at London&apos;s most welcoming spots. Most of our mingles are hosted by a member of the mingler team to welcome you and keep the evening flowing naturally.
               </p>
               <ul className="mt-6 space-y-3">
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                  <span>Pre-reserved table under &ldquo;Mingler&rdquo;, so you can walk straight in.</span>
+                  <span>Most of our mingles are hosted by a member of the mingler team</span>
                 </li>
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                  <span>Natural conversation sparked by great food and drinks</span>
+                  <span>Pre-reserved table under &ldquo;Mingler&rdquo;, so you can walk straight in</span>
                 </li>
               </ul>
             </div>
@@ -246,7 +244,7 @@ export default function HowItWorksPage() {
                 </li>
                 <li className="flex items-center gap-3 text-sm font-medium text-[#1A2624]">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                  <span>When mutual, social links (Instagram, LinkedIn) unlock with celebration</span>
+                  <span>Once it&apos;s mutual, you can mingle again, invite each other to new mingles, and see which other mingles you&apos;re attending</span>
                 </li>
               </ul>
             </div>

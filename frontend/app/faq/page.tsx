@@ -3,29 +3,43 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { submitFeedbackSupport } from "@/lib/api/core";
+import { usePlatformConfig } from "@/hooks/use-platform-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const FAQS = [
-  {
-    q: "How does identity verification work?",
-    a: "Before your first booking, you complete a quick Stripe Identity check. We verify you are 18+ and confirm your date of birth matches your profile, without storing copies of your ID.",
-  },
-  {
-    q: "Why do I verify my mobile number once?",
-    a: "We send a one-time SMS verification code on your first booking so we can deliver urgent on-the-day arrival updates and 3-hour reminders.",
-  },
-  {
-    q: "How do referral rewards work?",
-    a: "Invite new friends to join mingler. Once 1 new friend attends their first completed mingle, you earn 10% off your next single seat (15% for 2+ friends on the same mingle), automatically applied at checkout within 90 days.",
-  },
-  {
-    q: "What is the cancellation policy?",
-    a: "Cancellations made more than 48 hours before a mingle starts receive a full refund. Pre-capture group holds can be voided before capture.",
-  },
-];
+function buildFaqs(requireIdentity: boolean) {
+  return [
+    {
+      q: "How do you keep mingles safe and comfortable?",
+      a: requireIdentity
+        ? "Safety is our priority. Every partner venue is personally vetted by our founders, most mingles are hosted by a member of the mingler team, and members complete a quick one-time Stripe Identity check before their first booking without us storing copies of their ID."
+        : "Safety is our priority. Every partner venue is personally vetted by our founders, most of our mingles are hosted by a member of the mingler team, and your private details (email, phone number, and exact date of birth) are never shown to other attendees.",
+    },
+    {
+      q: "Are mingles hosted?",
+      a: "Yes. Most of our mingles are hosted by a member of the mingler team who welcomes everyone at the venue, introduces the group, and makes sure the evening runs smoothly.",
+    },
+    {
+      q: "Why do I verify my mobile number once?",
+      a: "We send a one-time SMS verification code on your first booking so we can deliver urgent on-the-day arrival updates and 3-hour reminders.",
+    },
+    {
+      q: "How do referral rewards work?",
+      a: "Invite new friends to join mingler. Once 1 new friend attends their first completed mingle, you earn 10% off your next single seat (15% for 2+ friends on the same mingle), automatically applied at checkout within 90 days.",
+    },
+    {
+      q: "What is the cancellation policy?",
+      a: "Cancellations made more than 48 hours before a mingle starts receive a full refund. Pre-capture group holds can be voided before capture.",
+    },
+  ];
+}
 
 export default function FAQPage() {
+  const { config: platformConfig } = usePlatformConfig();
+  const faqs = React.useMemo(
+    () => buildFaqs(platformConfig.require_identity_verification),
+    [platformConfig.require_identity_verification]
+  );
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [subject, setSubject] = React.useState("");
@@ -60,7 +74,7 @@ export default function FAQPage() {
       </header>
 
       <div className="space-y-4">
-        {FAQS.map((item) => (
+        {faqs.map((item) => (
           <details
             key={item.q}
             className="group rounded-2xl border border-brand-stone/30 bg-white p-5 open:shadow-sm"

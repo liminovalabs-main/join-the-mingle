@@ -143,9 +143,14 @@ class AdminMingleDuplicateView(APIView):
             hero_image=src.hero_image,
             cancellation_cutoff_hours=src.cancellation_cutoff_hours,
             is_curated=src.is_curated,
+            curated_margin_type=src.curated_margin_type,
+            curated_margin_value=src.curated_margin_value,
             booking_fee_enabled=src.booking_fee_enabled,
             referral_earn_enabled=src.referral_earn_enabled,
             referral_redeem_enabled=src.referral_redeem_enabled,
+            intent_tags=list(src.intent_tags or []),
+            gender_target=src.gender_target,
+            gender_tolerance=src.gender_tolerance,
             host_attending=src.host_attending,
             host_user=src.host_user,
             contact_name=src.contact_name,
@@ -343,7 +348,7 @@ class AdminVenueListCreateView(APIView):
                     'description': v.description,
                     'hero_image': (
                         v.hero_image.name
-                        if v.hero_image and str(v.hero_image.name).startswith(('http://', 'https://'))
+                        if v.hero_image and str(v.hero_image.name).startswith(('http://', 'https://', '/'))
                         else (request.build_absolute_uri(v.hero_image.url) if v.hero_image else None)
                     ),
                     'status': v.status,
@@ -790,3 +795,99 @@ class AdminAuditLogListView(APIView):
                 for l in logs
             ],
         })
+
+
+class AdminExperienceCategoryView(APIView):
+    """List and create synced ExperienceCategory entries for Venues, Mingles, and public filters."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    def get(self, request):
+        from apps.mingles.models import ExperienceCategory
+
+        cats = list(
+            ExperienceCategory.objects.filter(is_active=True)
+            .order_by('display_order', 'label')
+            .values('id', 'slug', 'label', 'display_order')
+        )
+        return Response({
+            'success': True,
+            'results': [
+                {
+                    'id': str(c['id']),
+                    'slug': c['slug'],
+                    'label': c['label'],
+                    'display_order': c['display_order'],
+                }
+                for c in cats
+            ],
+        })
+
+    def post(self, request):
+        from django.utils.text import slugify
+        from apps.mingles.models import ExperienceCategory
+
+        label = (request.data.get('label') or '').strip()
+        if not label:
+            return Response(
+                {'success': False, 'error': {'message': 'Category label is required.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_slug = (request.data.get('slug') or '').strip()
+        slug = slugify(raw_slug or label).replace('-', '_')[:60]
+        if not slug:
+            return Response(
+                {'success': False, 'error': {'message': 'Please enter a valid category name.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        existing = (
+            ExperienceCategory.objects.filter(Q(slug__iexact=slug) | Q(label__iexact=label))
+            .first()
+        )
+        if existing:
+            if not existing.is_active:
+                existing.is_active = True
+                existing.save(update_fields=['is_active', 'updated_at'])
+            return Response(
+                {
+                    'success': True,
+                    'created': False,
+                    'category': {
+                        'id': str(existing.id),
+                        'slug': existing.slug,
+                        'label': existing.label,
+                        'display_order': existing.display_order,
+                    },
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        cat = ExperienceCategory.objects.create(
+            slug=slug,
+            label=label,
+            display_order=120,
+            is_active=True,
+        )
+        AdminAuditService.log(
+            actor=request.user,
+            action_type='category.create',
+            target_type='ExperienceCategory',
+            target_id=cat.id,
+            target_label=cat.label,
+            reason=f'Created category "{cat.label}" ({cat.slug})',
+        )
+        return Response(
+            {
+                'success': True,
+                'created': True,
+                'category': {
+                    'id': str(cat.id),
+                    'slug': cat.slug,
+                    'label': cat.label,
+                    'display_order': cat.display_order,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
