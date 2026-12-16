@@ -337,7 +337,7 @@ describe("MingleProposalForm Component (Defect #3 Fix)", () => {
       { target: { value: "Saturday Mixology Masterclass" } }
     );
     fireEvent.change(screen.getByLabelText(/Event Date/i), {
-      target: { value: "2026-12-15" },
+      target: { value: "2027-12-15" },
     });
 
     fireEvent.click(

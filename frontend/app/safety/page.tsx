@@ -39,7 +39,7 @@ export default function SafetyPage() {
         <h1 className="font-heading text-3xl sm:text-5xl font-black tracking-tight text-brand-navy">
           Built for safe, real-world connection.
         </h1>
-        <p className="text-base text-muted-foreground max-w-2xl leading-relaxed">
+        <p className="text-base sm:text-lg text-muted-foreground leading-relaxed text-pretty">
           mingler is designed so meeting new people in London feels effortless, respectful, and
           transparent from your first booking to the morning after.
         </p>

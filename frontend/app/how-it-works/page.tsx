@@ -53,21 +53,21 @@ export default function HowItWorksPage() {
       </div>
 
       <div className="relative mx-auto max-w-6xl px-5 pt-12 pb-20 md:pt-16 md:pb-28">
-        {/* Editorial Eyebrow & Hero Header */}
-        <div className="max-w-3xl">
+        {/* Editorial Eyebrow & Full-Width Hero Header */}
+        <div className="w-full">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#8D8D8D]">
             How mingler Works
           </p>
           <h1 className="mt-4 font-heading text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-[#1A2624] leading-[1.05]">
             Real people. Great rooms<span className="text-brand-coral">.</span>
           </h1>
-          <p className="mt-6 text-base sm:text-lg leading-relaxed text-[#1A2624]/75 max-w-2xl">
+          <p className="mt-5 text-base sm:text-lg md:text-[19px] leading-relaxed text-[#1A2624]/75 text-pretty">
             mingler replaces endless texting and swipe-fatigue with real conversations over great food, drinks, and activities across London. Here is how it happens in 4 simple steps.
           </p>
         </div>
 
         {/* 4-Step Visual Preview Banner */}
-        <div className="mt-12 overflow-hidden rounded-3xl border border-[#EBEAE5] bg-[#FCFBF6] p-4 sm:p-6 shadow-sm">
+        <div className="mt-10 overflow-hidden rounded-3xl border border-[#EBEAE5] bg-[#FCFBF6] p-4 sm:p-6 shadow-sm">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {FOUR_STEPS.map((s) => (
               <div key={s.step} className="group flex flex-col items-center text-center">

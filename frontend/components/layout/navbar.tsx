@@ -27,7 +27,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   const navLinkClass =
-    "whitespace-nowrap text-[13px] lg:text-sm font-bold uppercase tracking-[0.13em] text-brand-ivory/80 hover:text-brand-ivory transition-colors";
+    "whitespace-nowrap text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.11em] xl:tracking-[0.13em] text-brand-ivory/80 hover:text-brand-ivory transition-colors";
 
   const getInitials = (name?: string) => {
     if (!name) return "M";
@@ -51,14 +51,14 @@ export function Navbar() {
         </Link>
       </div>
 
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 md:h-[84px]">
+      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5 md:h-[84px]">
         {/* Brand Wordmark Logo */}
-        <Link href="/" aria-label="mingler — Home" className="leading-none flex items-center">
-          <MinglerLogo useImage heightClass="h-9 sm:h-10 md:h-11" size="text-2xl md:text-3xl" />
+        <Link href="/" aria-label="mingler — Home" className="leading-none flex items-center shrink-0">
+          <MinglerLogo useImage heightClass="h-9 sm:h-10 xl:h-11" size="text-2xl md:text-3xl" />
         </Link>
 
         {/* Desktop Navigation Links */}
-        <div className="hidden items-center gap-5 lg:gap-7 md:flex">
+        <div className="hidden items-center gap-3 lg:gap-4 xl:gap-6 md:flex">
           {PUBLIC_LINKS.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -78,13 +78,13 @@ export function Navbar() {
               <div className="h-8 w-24 rounded-full bg-brand-ivory/10 animate-pulse" />
             </div>
           ) : isAuthenticated ? (
-            <div className="flex items-center gap-3 lg:gap-4">
+            <div className="flex items-center gap-2.5 lg:gap-3.5 xl:gap-4">
               {user?.role === "admin" && (
                 <Link
                   href="/admin"
-                  className="whitespace-nowrap flex items-center gap-1.5 text-[13px] lg:text-sm font-bold uppercase tracking-[0.12em] text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-950/40 border border-emerald-500/30 px-3.5 py-1.5 rounded-full"
+                  className="whitespace-nowrap flex items-center gap-1.5 text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.1em] xl:tracking-[0.12em] text-emerald-400 hover:text-emerald-300 transition-colors bg-emerald-950/40 border border-emerald-500/30 px-3 py-1.5 rounded-full"
                 >
-                  <Shield className="w-4 h-4 shrink-0" />
+                  <Shield className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
                   <span>Admin</span>
                 </Link>
               )}
@@ -92,9 +92,9 @@ export function Navbar() {
               {(user?.role === "venue_manager" || user?.role === "admin") && (
                 <Link
                   href="/venue/dashboard"
-                  className="whitespace-nowrap flex items-center gap-1.5 text-[13px] lg:text-sm font-bold uppercase tracking-[0.12em] text-brand-ivory/85 hover:text-brand-coral transition-colors"
+                  className="whitespace-nowrap flex items-center gap-1.5 text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.1em] xl:tracking-[0.12em] text-brand-ivory/85 hover:text-brand-coral transition-colors"
                 >
-                  <Building2 className="w-4 h-4 shrink-0" />
+                  <Building2 className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
                   <span>Venue Hub</span>
                 </Link>
               )}
@@ -103,9 +103,9 @@ export function Navbar() {
 
               <Link
                 href="/my-mingler"
-                className="whitespace-nowrap flex items-center gap-2 text-[13px] lg:text-sm font-bold uppercase tracking-[0.12em] text-brand-ivory hover:text-brand-coral transition-colors"
+                className="whitespace-nowrap flex items-center gap-2 text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.1em] xl:tracking-[0.12em] text-brand-ivory hover:text-brand-coral transition-colors"
               >
-                <Avatar className="h-8 w-8 border-brand-ivory/30 shrink-0">
+                <Avatar className="h-7 w-7 xl:h-8 xl:w-8 border-brand-ivory/30 shrink-0">
                   {profile?.photo && (
                     <AvatarImage
                       src={profile.photo}
@@ -122,18 +122,18 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => logout()}
-                className="whitespace-nowrap flex items-center gap-1.5 text-[13px] lg:text-sm font-bold uppercase tracking-[0.12em] text-brand-ivory/70 hover:text-brand-coral transition-colors cursor-pointer"
+                className="whitespace-nowrap flex items-center gap-1.5 text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.1em] xl:tracking-[0.12em] text-brand-ivory/70 hover:text-brand-coral transition-colors cursor-pointer"
                 title="Log out"
               >
-                <LogOut className="w-4 h-4 shrink-0" />
+                <LogOut className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
                 <span>Log out</span>
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-4 lg:gap-6">
+            <div className="flex items-center gap-3.5 lg:gap-5 xl:gap-6">
               <Link
                 href="/partner"
-                className="whitespace-nowrap hidden lg:inline-flex text-[13px] lg:text-sm font-bold uppercase tracking-[0.12em] text-brand-ivory/70 hover:text-brand-ivory transition-colors"
+                className="whitespace-nowrap hidden lg:inline-flex text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.11em] xl:tracking-[0.12em] text-brand-ivory/70 hover:text-brand-ivory transition-colors"
               >
                 Partner With Us
               </Link>
@@ -147,7 +147,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => openModal("register")}
-                className="whitespace-nowrap rounded-full bg-brand-coral px-5 lg:px-6 py-2.5 text-[13px] lg:text-sm font-bold uppercase tracking-[0.12em] text-white transition-all hover:bg-brand-coral/90 shadow-md shadow-brand-coral/25 active:scale-95 cursor-pointer"
+                className="whitespace-nowrap rounded-full bg-brand-coral px-5 lg:px-6 py-2.5 text-xs lg:text-[13px] xl:text-sm font-bold uppercase tracking-[0.11em] xl:tracking-[0.12em] text-white transition-all hover:bg-brand-coral/90 shadow-md shadow-brand-coral/25 active:scale-95 cursor-pointer"
               >
                 Join Mingler
               </button>
